@@ -349,7 +349,7 @@ private fun StartPage(
                 modifier = Modifier.size(48.dp),
             ) {
                 Image(
-                    painter = painterResource(R.drawable.ic_brand_orbit_void),
+                    painter = painterResource(R.drawable.ic_brand_logo),
                     contentDescription = "Logo HardcorezBrowser",
                     modifier = Modifier.fillMaxSize(),
                 )

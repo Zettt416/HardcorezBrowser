@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="18"
+        android:translateY="18"
+        android:scaleX="0.28125"
+        android:scaleY="0.28125">
+
+        <!-- Outer hollow ring of the obsidian sphere -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M128,56 a68,68 0 1,0 0,136 a68,68 0 1,0 0,-136 z M128,64 a60,60 0 1,0 0,120 a60,60 0 1,0 0,-120 z" />
+
+        <!-- Faceless Hardcorez White Shadow Grin with fang cutouts -->
+        <group
+            android:translateX="20.5"
+            android:translateY="-8"
+            android:scaleX="0.84"
+            android:scaleY="0.84">
+            <path
+                android:fillColor="#FFFFFF"
+                android:fillType="evenOdd"
+                android:pathData="M70,148 C104,170 152,170 186,148 C174,176 154,194 128,194 C102,194 82,176 70,148 Z M78,162 L92,176 L98,164 L109,175 L99,170 L92,182 L74,164 Z M178,162 L164,176 L158,164 L147,175 L157,170 L164,182 L182,164 Z" />
+        </group>
+
+        <!-- Front sweeping orbital band -->
+        <group
+            android:pivotX="128"
+            android:pivotY="140"
+            android:rotation="-18">
+            <path
+                android:fillColor="#FFFFFF"
+                android:pathData="M20,140 A108,43 0 0 0 236,140 A108,26 0 0 1 20,140 Z" />
+        </group>
+    </group>
+</vector>
