@@ -25,12 +25,17 @@ import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.WebResponse
 import java.util.UUID
 
+data class DownloadNotice(
+    val fileName: String,
+    val failed: Boolean = false,
+)
+
 data class BrowserTab(
     val id: String = UUID.randomUUID().toString(),
     val mode: PrivacyMode,
     val session: GeckoSession,
     val url: String = "",
-    val title: String = "Tab Baru",
+    val title: String = "",
     val isLoading: Boolean = false,
     val progress: Int = 0,
     val isSecure: Boolean = false,
@@ -82,7 +87,7 @@ class BrowserController(
     var pendingBlockedPopupUrl by mutableStateOf<String?>(null)
         private set
 
-    var pendingDownloadNotice by mutableStateOf<String?>(null)
+    var pendingDownloadNotice by mutableStateOf<DownloadNotice?>(null)
         private set
 
     var isFullScreen by mutableStateOf(false)
@@ -150,7 +155,7 @@ class BrowserController(
             mode = mode,
             session = session,
             url = if (!openImmediately) initialUrl.orEmpty() else "",
-            title = if (mode == PrivacyMode.HARDCORE) "Tab Ekstrem" else "Tab Baru",
+            title = "",
             lastAccessedAt = accessOrder,
         )
         attachDelegates(id, session)
@@ -318,7 +323,7 @@ class BrowserController(
             updateTab(tab.id) {
                 it.copy(
                     url = "",
-                    title = if (it.mode == PrivacyMode.HARDCORE) "Tab Ekstrem" else "Tab Baru",
+                    title = "",
                     isLoading = false,
                     progress = 0,
                     canGoBack = false,
@@ -918,9 +923,9 @@ class BrowserController(
                     downloads.removeRange(50, downloads.size)
                 }
                 dataStore?.saveDownloads(downloads.toList())
-                pendingDownloadNotice = "Mengunduh $fileName"
+                pendingDownloadNotice = DownloadNotice(fileName = fileName, failed = false)
             } catch (_: Exception) {
-                pendingDownloadNotice = "Gagal memulai unduhan $fileName"
+                pendingDownloadNotice = DownloadNotice(fileName = fileName, failed = true)
             }
         }
     }

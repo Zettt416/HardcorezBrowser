@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Bookmark
@@ -45,10 +46,12 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Https
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -89,6 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hardcorez.browser.browser.AddressBarPosition
+import com.hardcorez.browser.browser.AppLanguage
 import com.hardcorez.browser.browser.BookmarkItem
 import com.hardcorez.browser.browser.BrowserDataCodec
 import com.hardcorez.browser.browser.BrowserSettings
@@ -103,6 +107,7 @@ import java.util.Locale
 import com.hardcorez.browser.engine.PrivacyMode
 import com.hardcorez.browser.engine.UBlockStatus
 import com.hardcorez.browser.engine.UrlSanitizer
+import com.hardcorez.browser.ui.i18n.LocalAppStrings
 import com.hardcorez.browser.ui.theme.HardcorezMotion
 import com.hardcorez.browser.ui.theme.HardcorezRadii
 import com.hardcorez.browser.ui.theme.LocalHardcorezExtraColors
@@ -176,6 +181,7 @@ fun ShieldSheet(
     onDismiss: () -> Unit,
 ) {
     val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
     val modeDotColor by animateColorAsState(
         targetValue = if (activeMode == PrivacyMode.HARDCORE) {
             extraColors.shieldHardcore
@@ -210,13 +216,13 @@ fun ShieldSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Perisai Privasi",
+                        text = s.shieldTitle,
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.semantics { heading() },
                     )
                     Text(
                         text = if (activeTab.url.isBlank()) {
-                            "Sesi siap dilindungi"
+                            s.shieldReadySubtitle
                         } else {
                             UrlSanitizer.displayHost(activeTab.url)
                         },
@@ -247,7 +253,7 @@ fun ShieldSheet(
                         ) {
                             StatusDot(color = modeDotColor)
                             Text(
-                                text = activeMode.title,
+                                text = s.modeTitle(activeMode),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -260,7 +266,7 @@ fun ShieldSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Settings,
-                            contentDescription = "Pengaturan",
+                            contentDescription = s.settingsLabel,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
@@ -286,20 +292,20 @@ fun ShieldSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     StatCell(
-                        label = "Pelacak",
+                        label = s.metricTrackers,
                         value = activeTab.blockedCount.toString(),
                         modifier = Modifier.weight(1f),
                     )
                     StatDivider(extraColors.hairline)
                     StatCell(
-                        label = "Parameter",
+                        label = s.metricParams,
                         value = activeTab.strippedParamsCount.toString(),
                         modifier = Modifier.weight(1f),
                     )
                     StatDivider(extraColors.hairline)
                     StatCell(
-                        label = "Anti-Screenshot",
-                        value = if (activeMode == PrivacyMode.HARDCORE) "Aktif" else "Mati",
+                        label = s.metricAntiScreenshot,
+                        value = if (activeMode == PrivacyMode.HARDCORE) s.stateOn else s.stateOff,
                         accentColor = if (activeMode == PrivacyMode.HARDCORE) {
                             extraColors.shieldHardcore
                         } else {
@@ -334,9 +340,9 @@ fun ShieldSheet(
                     StatusDot(color = uBlockDotColor)
                     Text(
                         text = when (uBlockStatus) {
-                            UBlockStatus.ACTIVE -> "uBlock Origin · Aktif di kedua mode"
-                            UBlockStatus.INSTALLING -> "uBlock Origin · Memasang filter..."
-                            UBlockStatus.FAILED -> "uBlock Origin · Gagal pasang, ketuk coba lagi"
+                            UBlockStatus.ACTIVE -> s.uBlockActiveLine
+                            UBlockStatus.INSTALLING -> s.uBlockInstallingLine
+                            UBlockStatus.FAILED -> s.uBlockFailedLine
                         },
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -355,8 +361,8 @@ fun ShieldSheet(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     ShieldSwitchRow(
                         icon = Icons.Outlined.Https,
-                        title = "HTTPS-Only Mode",
-                        subtitle = "Paksa koneksi terenkripsi & peringatkan HTTP",
+                        title = s.httpsOnlyTitle,
+                        subtitle = s.httpsOnlySubtitle,
                         checked = httpsOnlyEnabled,
                         onCheckedChange = { onToggleHttpsOnly() },
                     )
@@ -366,11 +372,11 @@ fun ShieldSheet(
                     )
                     ShieldSwitchRow(
                         icon = Icons.Outlined.Block,
-                        title = "Blokir Pop-up",
+                        title = s.blockPopupsTitle,
                         subtitle = if (activeMode == PrivacyMode.HARDCORE) {
-                            "Terkunci aktif di Mode Ekstrem"
+                            s.blockPopupsLockedSubtitle
                         } else {
-                            "Cegah tab iklan/pop-under otomatis"
+                            s.blockPopupsSubtitle
                         },
                         checked = activeMode == PrivacyMode.HARDCORE || blockPopupsEnabled,
                         enabled = activeMode != PrivacyMode.HARDCORE,
@@ -382,8 +388,8 @@ fun ShieldSheet(
                     )
                     ShieldSwitchRow(
                         icon = Icons.Outlined.DesktopWindows,
-                        title = "Situs Desktop",
-                        subtitle = "Minta tampilan versi desktop untuk tab ini",
+                        title = s.desktopSiteTitle,
+                        subtitle = s.desktopSiteSubtitle,
                         checked = activeTab.desktopMode,
                         onCheckedChange = { onToggleDesktopMode() },
                     )
@@ -393,8 +399,8 @@ fun ShieldSheet(
                     )
                     ShieldSwitchRow(
                         icon = Icons.Outlined.CodeOff,
-                        title = "Izinkan JavaScript",
-                        subtitle = "Matikan di situs mencurigakan untuk keamanan ekstra",
+                        title = s.allowJsTitle,
+                        subtitle = s.allowJsSubtitle,
                         checked = activeTab.javascriptEnabled,
                         onCheckedChange = { onToggleJavascript() },
                     )
@@ -416,6 +422,7 @@ fun TabsSheet(
     onDismiss: () -> Unit,
 ) {
     val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -443,7 +450,7 @@ fun TabsSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "Tab Terbuka",
+                        text = s.openTabsTitle,
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.semantics { heading() },
                     )
@@ -472,7 +479,7 @@ fun TabsSheet(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Bakar Semua")
+                    Text(s.burnAllAction)
                 }
             }
 
@@ -526,7 +533,7 @@ fun TabsSheet(
                                 } else {
                                     Icons.Outlined.Shield
                                 },
-                                contentDescription = tab.mode.title,
+                                contentDescription = s.modeTitle(tab.mode),
                                 tint = if (isSelected && isHardcore) {
                                     extraColors.brandAccent
                                 } else {
@@ -537,23 +544,24 @@ fun TabsSheet(
                                     .alpha(if (tab.isHibernated) 0.55f else 1f),
                             )
                             Spacer(Modifier.width(12.dp))
+                            val resolvedTitle = s.resolveTabTitle(tab.title, tab.mode)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = tab.title,
+                                    text = resolvedTitle,
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 val hostText = if (tab.url.isBlank()) {
-                                    "Halaman Awal"
+                                    s.startPageLabel
                                 } else {
                                     UrlSanitizer.displayHost(tab.url)
                                 }
                                 Text(
                                     text = buildString {
-                                        append(tab.mode.title).append(" · ").append(hostText)
-                                        if (tab.isHibernated) append(" · Hemat RAM")
+                                        append(s.modeTitle(tab.mode)).append(" · ").append(hostText)
+                                        if (tab.isHibernated) append(" · ").append(s.tabSleepingTag)
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -567,7 +575,7 @@ fun TabsSheet(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Tutup tab ${tab.title}",
+                                    contentDescription = s.formatCloseTabDesc(resolvedTitle),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -598,7 +606,7 @@ fun TabsSheet(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Seimbang")
+                    Text(s.modeBalancedTitle)
                 }
                 Button(
                     onClick = {
@@ -620,7 +628,7 @@ fun TabsSheet(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Ekstrem")
+                    Text(s.modeHardcoreTitle)
                 }
             }
         }
@@ -634,6 +642,7 @@ fun ModeSegmentedSelector(
     modifier: Modifier = Modifier,
 ) {
     val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
     SingleChoiceSegmentedButtonRow(
         modifier = modifier
             .fillMaxWidth()
@@ -672,7 +681,7 @@ fun ModeSegmentedSelector(
                 },
             ) {
                 Text(
-                    text = mode.title,
+                    text = s.modeTitle(mode),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -779,6 +788,7 @@ fun SettingsSheet(
     onDismiss: () -> Unit,
 ) {
     val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -799,43 +809,57 @@ fun SettingsSheet(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Pengaturan",
+                    text = s.settingsLabel,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = "Tersimpan otomatis di perangkat",
+                    text = s.settingsSubtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            SettingsSectionLabel("Tampilan")
+            SettingsSectionLabel(s.sectionAppearance)
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Tema",
+                    text = s.languageTitle,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                OptionSegmentedSelector(
+                    options = AppLanguage.entries,
+                    selected = settings.language,
+                    labelFor = { it.label },
+                    onSelect = { choice -> onUpdateSettings { it.copy(language = choice) } },
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = s.themeTitle,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 OptionSegmentedSelector(
                     options = ThemePreference.entries,
                     selected = settings.theme,
-                    labelFor = { it.label },
+                    labelFor = { s.themeLabel(it) },
                     onSelect = { choice -> onUpdateSettings { it.copy(theme = choice) } },
                 )
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Posisi Bilah Alamat",
+                    text = s.addressBarPosTitle,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 OptionSegmentedSelector(
                     options = AddressBarPosition.entries,
                     selected = settings.addressBarPosition,
-                    labelFor = { it.label },
+                    labelFor = { s.barPositionLabel(it) },
                     onSelect = { choice -> onUpdateSettings { it.copy(addressBarPosition = choice) } },
                 )
             }
@@ -848,8 +872,8 @@ fun SettingsSheet(
             ) {
                 ShieldSwitchRow(
                     icon = Icons.Outlined.GridView,
-                    title = "Tampilkan Akses Cepat",
-                    subtitle = "Tampilkan grid situs cepat di Halaman Awal",
+                    title = s.showQuickBookmarksTitle,
+                    subtitle = s.showQuickBookmarksSubtitle,
                     checked = settings.showQuickBookmarks,
                     onCheckedChange = { checked ->
                         onUpdateSettings { it.copy(showQuickBookmarks = checked) }
@@ -859,11 +883,11 @@ fun SettingsSheet(
 
             HorizontalDivider(color = extraColors.hairline)
 
-            SettingsSectionLabel("Pencarian & Bawaan")
+            SettingsSectionLabel(s.sectionSearchDefaults)
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Mesin Pencari",
+                    text = s.searchEngineTitle,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -907,7 +931,7 @@ fun SettingsSheet(
                                 if (isSelected) {
                                     Icon(
                                         imageVector = Icons.Outlined.Check,
-                                        contentDescription = "Dipilih",
+                                        contentDescription = s.selectedDesc,
                                         tint = extraColors.brandAccent,
                                         modifier = Modifier.size(18.dp),
                                     )
@@ -926,7 +950,7 @@ fun SettingsSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Mode Saat Dibuka",
+                    text = s.startupModeTitle,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -940,7 +964,7 @@ fun SettingsSheet(
 
             HorizontalDivider(color = extraColors.hairline)
 
-            SettingsSectionLabel("Privasi & Keamanan")
+            SettingsSectionLabel(s.sectionPrivacySecurity)
 
             Surface(
                 shape = RoundedCornerShape(HardcorezRadii.Container),
@@ -951,8 +975,8 @@ fun SettingsSheet(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     ShieldSwitchRow(
                         icon = Icons.Outlined.Https,
-                        title = "HTTPS-Only Mode",
-                        subtitle = "Paksa koneksi terenkripsi & peringatkan HTTP",
+                        title = s.httpsOnlyTitle,
+                        subtitle = s.httpsOnlySubtitle,
                         checked = settings.httpsOnly,
                         onCheckedChange = { checked ->
                             onUpdateSettings { it.copy(httpsOnly = checked) }
@@ -964,8 +988,8 @@ fun SettingsSheet(
                     )
                     ShieldSwitchRow(
                         icon = Icons.Outlined.Block,
-                        title = "Blokir Pop-up",
-                        subtitle = "Cegah tab iklan atau pop-under otomatis",
+                        title = s.blockPopupsTitle,
+                        subtitle = s.blockPopupsSubtitle,
                         checked = settings.blockPopups,
                         onCheckedChange = { checked ->
                             onUpdateSettings { it.copy(blockPopups = checked) }
@@ -977,8 +1001,8 @@ fun SettingsSheet(
                     )
                     ShieldSwitchRow(
                         icon = Icons.Outlined.LinkOff,
-                        title = "Hapus Parameter Pelacak URL",
-                        subtitle = "Buang utm_, fbclid, gclid dari tautan",
+                        title = s.stripTrackingTitle,
+                        subtitle = s.stripTrackingSubtitle,
                         checked = settings.stripTrackingParams,
                         onCheckedChange = { checked ->
                             onUpdateSettings { it.copy(stripTrackingParams = checked) }
@@ -990,8 +1014,8 @@ fun SettingsSheet(
                     )
                     ShieldSwitchRow(
                         icon = Icons.Outlined.History,
-                        title = "Simpan Riwayat",
-                        subtitle = "Catat kunjungan di Mode Seimbang; selalu mati di Ekstrem",
+                        title = s.saveHistoryTitle,
+                        subtitle = s.saveHistorySubtitle,
                         checked = settings.saveHistory,
                         onCheckedChange = { checked ->
                             onUpdateSettings { it.copy(saveHistory = checked) }
@@ -1003,8 +1027,8 @@ fun SettingsSheet(
                     )
                     ShieldSwitchRow(
                         icon = Icons.Outlined.LocalFireDepartment,
-                        title = "Konfirmasi Sebelum Bakar",
-                        subtitle = "Tampilkan dialog konfirmasi saat mengetuk ikon api",
+                        title = s.confirmBurnTitle,
+                        subtitle = s.confirmBurnSubtitle,
                         checked = settings.confirmBeforeBurn,
                         onCheckedChange = { checked ->
                             onUpdateSettings { it.copy(confirmBeforeBurn = checked) }
@@ -1023,7 +1047,7 @@ fun SettingsSheet(
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
                     Text(
-                        text = "Reset ke Bawaan",
+                        text = s.resetDefaultsAction,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -1104,10 +1128,12 @@ fun BrowserMenuSheet(
     onOpenLibrary: () -> Unit,
     onOpenDownloads: () -> Unit,
     onToggleDesktopMode: () -> Unit,
+    onOpenGuide: () -> Unit,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
     val modeDotColor = if (activeMode == PrivacyMode.HARDCORE) {
         extraColors.shieldHardcore
     } else {
@@ -1116,7 +1142,7 @@ fun BrowserMenuSheet(
     val contextLabel = if (hasActivePage) {
         pageTitle.trim().ifEmpty { UrlSanitizer.displayHost(pageUrl) }
     } else {
-        "HardcorezBrowser · Halaman Awal"
+        s.menuStartPageContext
     }
 
     ModalBottomSheet(
@@ -1156,7 +1182,7 @@ fun BrowserMenuSheet(
             ) {
                 MenuQuickTile(
                     icon = if (isBookmarked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
-                    label = if (isBookmarked) "Tersimpan" else "Bookmark",
+                    label = if (isBookmarked) s.actionSaved else s.actionBookmark,
                     enabled = hasActivePage,
                     iconTint = if (isBookmarked && hasActivePage) {
                         extraColors.brandAccent
@@ -1171,7 +1197,7 @@ fun BrowserMenuSheet(
                 )
                 MenuQuickTile(
                     icon = Icons.Outlined.ContentCopy,
-                    label = "Salin",
+                    label = s.actionCopy,
                     enabled = hasActivePage,
                     onClick = {
                         onCopyUrl()
@@ -1181,7 +1207,7 @@ fun BrowserMenuSheet(
                 )
                 MenuQuickTile(
                     icon = Icons.Outlined.Share,
-                    label = "Bagikan",
+                    label = s.actionShare,
                     enabled = hasActivePage,
                     onClick = {
                         onShareUrl()
@@ -1191,7 +1217,7 @@ fun BrowserMenuSheet(
                 )
                 MenuQuickTile(
                     icon = Icons.Outlined.FindInPage,
-                    label = "Cari",
+                    label = s.actionFind,
                     enabled = hasActivePage,
                     onClick = {
                         onDismiss()
@@ -1210,7 +1236,7 @@ fun BrowserMenuSheet(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     MenuActionRow(
                         icon = Icons.Outlined.Bookmarks,
-                        title = "Bookmark & Riwayat",
+                        title = s.menuLibraryTitle,
                         trailing = "${bookmarkCount + historyCount}",
                         onClick = {
                             onDismiss()
@@ -1223,7 +1249,7 @@ fun BrowserMenuSheet(
                     )
                     MenuActionRow(
                         icon = Icons.Outlined.Download,
-                        title = "Unduhan",
+                        title = s.menuDownloadsTitle,
                         trailing = if (downloadCount > 0) downloadCount.toString() else null,
                         onClick = {
                             onDismiss()
@@ -1254,7 +1280,7 @@ fun BrowserMenuSheet(
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
-                            text = "Situs Desktop",
+                            text = s.desktopSiteTitle,
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
@@ -1274,8 +1300,21 @@ fun BrowserMenuSheet(
                         color = extraColors.hairline,
                     )
                     MenuActionRow(
+                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                        title = s.menuGuideTitle,
+                        trailing = null,
+                        onClick = {
+                            onDismiss()
+                            onOpenGuide()
+                        },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = extraColors.hairline,
+                    )
+                    MenuActionRow(
                         icon = Icons.Outlined.Settings,
-                        title = "Pengaturan",
+                        title = s.settingsLabel,
                         trailing = null,
                         onClick = {
                             onDismiss()
@@ -1387,6 +1426,7 @@ fun LibrarySheet(
     onDismiss: () -> Unit,
 ) {
     val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     val searchState = rememberTextFieldState()
     val query = searchState.text.toString().trim().lowercase()
@@ -1424,7 +1464,7 @@ fun LibrarySheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Pustaka",
+                    text = s.libraryTitle,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -1442,7 +1482,7 @@ fun LibrarySheet(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Hapus Semua",
+                            text = s.clearAllAction,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
@@ -1458,7 +1498,7 @@ fun LibrarySheet(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text("Simpan Halaman")
+                        Text(s.savePageAction)
                     }
                 }
             }
@@ -1467,7 +1507,11 @@ fun LibrarySheet(
                 options = listOf(0, 1),
                 selected = selectedTab,
                 labelFor = { tabIdx ->
-                    if (tabIdx == 0) "Bookmark (${bookmarks.size})" else "Riwayat (${history.size})"
+                    if (tabIdx == 0) {
+                        s.formatBookmarkTabLabel(bookmarks.size)
+                    } else {
+                        s.formatHistoryTabLabel(history.size)
+                    }
                 },
                 onSelect = { selectedTab = it },
             )
@@ -1499,7 +1543,7 @@ fun LibrarySheet(
                     ) {
                         if (searchState.text.isEmpty()) {
                             Text(
-                                text = "Cari bookmark atau riwayat",
+                                text = s.librarySearchPlaceholder,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1521,7 +1565,7 @@ fun LibrarySheet(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
-                                contentDescription = "Hapus filter",
+                                contentDescription = s.clearFilterDesc,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp),
                             )
@@ -1534,9 +1578,9 @@ fun LibrarySheet(
                 if (filteredBookmarks.isEmpty()) {
                     LibraryEmptyState(
                         message = if (bookmarks.isEmpty()) {
-                            "Belum ada bookmark tersimpan."
+                            s.emptyBookmarksMsg
                         } else {
-                            "Tidak ada bookmark yang cocok."
+                            s.noMatchingBookmarksMsg
                         },
                     )
                 } else {
@@ -1568,9 +1612,9 @@ fun LibrarySheet(
                 if (filteredHistory.isEmpty()) {
                     LibraryEmptyState(
                         message = if (history.isEmpty()) {
-                            "Belum ada riwayat. Mode Ekstrem tidak pernah mencatat kunjungan."
+                            s.emptyHistoryMsg
                         } else {
-                            "Tidak ada riwayat yang cocok."
+                            s.noMatchingHistoryMsg
                         },
                     )
                 } else {
@@ -1613,6 +1657,7 @@ private fun LibraryRow(
     onDelete: () -> Unit,
 ) {
     val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
     Surface(
         shape = RoundedCornerShape(HardcorezRadii.Control),
         color = extraColors.surfaceTrough,
@@ -1667,7 +1712,7 @@ private fun LibraryRow(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
-                    contentDescription = "Buka di tab baru",
+                    contentDescription = s.openInNewTabDesc,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
@@ -1678,7 +1723,7 @@ private fun LibraryRow(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
-                    contentDescription = "Hapus $title",
+                    contentDescription = s.formatDeleteItemDesc(title),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
@@ -1714,6 +1759,7 @@ fun DownloadsSheet(
     onDismiss: () -> Unit,
 ) {
     val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1737,7 +1783,7 @@ fun DownloadsSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Unduhan (${downloads.size})",
+                    text = s.formatDownloadsTitle(downloads.size),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -1748,7 +1794,7 @@ fun DownloadsSheet(
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Text(
-                            text = "Bersihkan",
+                            text = s.clearListAction,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -1757,7 +1803,7 @@ fun DownloadsSheet(
 
             if (downloads.isEmpty()) {
                 LibraryEmptyState(
-                    message = "Belum ada unduhan dari browser ini.",
+                    message = s.emptyDownloadsMsg,
                 )
             } else {
                 LazyColumn(
@@ -1825,7 +1871,104 @@ fun DownloadsSheet(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(Modifier.width(8.dp))
-                Text("Buka Folder Unduhan Android")
+                Text(s.openSystemDownloadsAction)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GuideSheet(
+    onDismiss: () -> Unit,
+) {
+    val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
+    val guideIcons = listOf(
+        Icons.Outlined.Shield,
+        Icons.Outlined.VerifiedUser,
+        Icons.Outlined.LocalFireDepartment,
+        Icons.Outlined.Bookmarks,
+        Icons.Outlined.Memory,
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = HardcorezRadii.Sheet, topEnd = HardcorezRadii.Sheet),
+        scrimColor = SheetScrimColor,
+        dragHandle = { SheetDragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = s.guideTitle,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    text = s.guideSubtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(HardcorezRadii.Container),
+                color = extraColors.surfaceTrough,
+                border = BorderStroke(1.dp, extraColors.hairline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    s.guideItems.forEachIndexed { index, item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = guideIcons.getOrElse(index) { Icons.AutoMirrored.Outlined.HelpOutline },
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(20.dp),
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = item.body,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        if (index < s.guideItems.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                color = extraColors.hairline,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

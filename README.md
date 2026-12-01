@@ -2,7 +2,7 @@
   <img src="assets/logo/hardcorez-browser-app-icon.svg" alt="HardcorezBrowser Orbit Void Logo" width="108" height="108" />
   <h1>HardcorezBrowser</h1>
   <p>Privacy &amp; safety-first Android browser powered by Mozilla GeckoView and built-in uBlock Origin, crafted in the Hardcorez Obsidian &amp; Crimson Press design system.</p>
-  <p><strong>English</strong> · <a href="README.id.md">Bahasa Indonesia</a></p>
+  <p><strong>English</strong> · <a href="README.id.md">Bahasa Indonesia</a> · <a href="GUIDE.md">User Guide</a></p>
 </div>
 
 ---
@@ -22,11 +22,16 @@
 - Live Shield panel (**Perisai Privasi**) with per-tab blocked tracker and stripped parameter counters plus quick site controls (`HTTPS-Only`, `Block Pop-ups`, `Desktop Site`, `JavaScript`).
 
 ### 3. Core Browser Features & Memory Management
-- **Flexible On-Device Settings:** Switch theme (`System`, `Dark`, `Light` synced with web `prefers-color-scheme`), move the address bar (`Bottom` or `Top`), pick default search engine (`DuckDuckGo`, `Startpage`, `Brave Search`, `Google`), set startup mode, toggle Quick Bookmarks, tracking parameter stripping, history saving, and instant vs confirmed Burn.
+- **Flexible On-Device Settings:** Switch language live (`Indonesia` / `English` without restart), theme (`System`, `Dark`, `Light` synced with web `prefers-color-scheme`), move the address bar (`Bottom` or `Top`), pick default search engine (`DuckDuckGo`, `Startpage`, `Brave Search`, `Google`), set startup mode, toggle Quick Bookmarks, tracking parameter stripping, history saving, and instant vs confirmed Burn.
 - **Library (`Pustaka`) & Address Suggestions:** Local bookmarks (synced to Start Page `Akses Cepat`), privacy-aware history (recorded only in Balanced mode and wiped immediately on Burn), and live URL bar suggestions.
-- **Quick Menu (`⋮`), Find in Page & Downloads:** One-tap bookmarking, link copying, Android share sheet, native GeckoView `SessionFinder` with live `current/total` match counter, and external download handoff to Android `DownloadManager`.
+- **Quick Menu (`⋮`), Guide, Find in Page & Downloads:** One-tap bookmarking, link copying, Android share sheet, native GeckoView `SessionFinder` with live `current/total` match counter, external download handoff to Android `DownloadManager`, and an in-app **Guide** sheet (`?`).
 - **One-Tap Burn (`Bakar`):** Closes all tabs and purges cookies, caches, site data, and browsing history on demand.
 - **Per-Tab RAM Management (`TabMemoryPolicy`):** Background tabs are throttled via `setActive(false)` + `PRIORITY_DEFAULT`. Up to 4 recent tabs stay live in RAM while older background tabs auto-hibernate with in-memory `SessionState` preservation (`restoreState` on return) and respond to Android `onTrimMemory` pressure.
+
+## Documentation
+
+- [User Guide (English)](GUIDE.md) — Walkthrough of modes, Privacy Shield, settings, Burn, and tab memory policy.
+- [Panduan Pengguna (Bahasa Indonesia)](GUIDE.id.md)
 
 ## Tech Stack
 

@@ -106,6 +106,7 @@ import com.hardcorez.browser.browser.BrowserTab
 import com.hardcorez.browser.engine.PrivacyMode
 import com.hardcorez.browser.engine.UBlockStatus
 import com.hardcorez.browser.engine.UrlSanitizer
+import com.hardcorez.browser.ui.i18n.LocalAppStrings
 import com.hardcorez.browser.ui.theme.HardcorezMotion
 import com.hardcorez.browser.ui.theme.HardcorezRadii
 import com.hardcorez.browser.ui.theme.LocalHardcorezExtraColors
@@ -118,6 +119,7 @@ fun BrowserScreen(controller: BrowserController) {
     val activeTab = controller.activeTab
     val activeMode = controller.activeMode
     val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -129,6 +131,7 @@ fun BrowserScreen(controller: BrowserController) {
     var showTabsSheet by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showMenuSheet by remember { mutableStateOf(false) }
+    var showGuideSheet by remember { mutableStateOf(false) }
     var showLibrarySheet by remember { mutableStateOf(false) }
     var libraryInitialTab by remember { mutableIntStateOf(0) }
     var showDownloadsSheet by remember { mutableStateOf(false) }
@@ -137,7 +140,7 @@ fun BrowserScreen(controller: BrowserController) {
     val executeBurn: () -> Unit = {
         controller.burnAll {
             scope.launch {
-                snackbarHostState.showSnackbar("Semua tab & riwayat berhasil dimusnahkan")
+                snackbarHostState.showSnackbar(s.burnDoneMsg)
             }
         }
     }
@@ -163,8 +166,8 @@ fun BrowserScreen(controller: BrowserController) {
         if (pendingPopupUrl != null) {
             controller.consumeBlockedPopupPrompt()
             val result = snackbarHostState.showSnackbar(
-                message = "Pop-up diblokir",
-                actionLabel = "Buka",
+                message = s.popupBlockedMsg,
+                actionLabel = s.popupOpenAction,
                 duration = SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) {
@@ -182,8 +185,11 @@ fun BrowserScreen(controller: BrowserController) {
         if (pendingDownloadNotice != null) {
             controller.consumeDownloadNotice()
             val result = snackbarHostState.showSnackbar(
-                message = pendingDownloadNotice,
-                actionLabel = "Lihat",
+                message = s.formatDownloadNotice(
+                    fileName = pendingDownloadNotice.fileName,
+                    failed = pendingDownloadNotice.failed,
+                ),
+                actionLabel = s.viewAction,
                 duration = SnackbarDuration.Short,
             )
             if (result == SnackbarResult.ActionPerformed) {
@@ -433,7 +439,7 @@ fun BrowserScreen(controller: BrowserController) {
         val hasPage = activeTab.url.isNotBlank()
         BrowserMenuSheet(
             activeMode = activeMode,
-            pageTitle = activeTab.title,
+            pageTitle = s.resolveTabTitle(activeTab.title, activeTab.mode),
             pageUrl = activeTab.url,
             hasActivePage = hasPage,
             isBookmarked = controller.isBookmarked(activeTab.url),
@@ -443,20 +449,20 @@ fun BrowserScreen(controller: BrowserController) {
             downloadCount = controller.downloads.size,
             onToggleBookmark = {
                 val added = controller.toggleBookmarkForActiveTab()
-                showToast(if (added) "Ditambahkan ke Bookmark" else "Dihapus dari Bookmark")
+                showToast(if (added) s.bookmarkAddedMsg else s.bookmarkRemovedMsg)
             },
             onCopyUrl = {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 clipboard?.setPrimaryClip(ClipData.newPlainText("URL", activeTab.url))
-                showToast("Tautan disalin")
+                showToast(s.linkCopiedMsg)
             },
             onShareUrl = {
                 val sendIntent = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_SUBJECT, activeTab.title)
+                    putExtra(Intent.EXTRA_SUBJECT, s.resolveTabTitle(activeTab.title, activeTab.mode))
                     putExtra(Intent.EXTRA_TEXT, activeTab.url)
                 }
-                context.startActivity(Intent.createChooser(sendIntent, "Bagikan tautan"))
+                context.startActivity(Intent.createChooser(sendIntent, s.shareChooserTitle))
             },
             onFindInPage = controller::openFindInPage,
             onOpenLibrary = {
@@ -465,9 +471,14 @@ fun BrowserScreen(controller: BrowserController) {
             },
             onOpenDownloads = { showDownloadsSheet = true },
             onToggleDesktopMode = controller::toggleDesktopMode,
+            onOpenGuide = { showGuideSheet = true },
             onOpenSettings = { showSettingsSheet = true },
             onDismiss = { showMenuSheet = false },
         )
+    }
+
+    if (showGuideSheet) {
+        GuideSheet(onDismiss = { showGuideSheet = false })
     }
 
     if (showLibrarySheet) {
@@ -499,7 +510,7 @@ fun BrowserScreen(controller: BrowserController) {
                 runCatching {
                     context.startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
                 }.onFailure {
-                    showToast("Tidak dapat membuka folder unduhan")
+                    showToast(s.downloadsOpenErrorMsg)
                 }
             },
             onClearList = controller::clearDownloadHistory,
@@ -523,13 +534,13 @@ fun BrowserScreen(controller: BrowserController) {
             },
             title = {
                 Text(
-                    text = "Musnahkan semua sesi?",
+                    text = s.burnTitle,
                     style = MaterialTheme.typography.titleLarge,
                 )
             },
             text = {
                 Text(
-                    text = "Semua tab, cookie, cache, dan riwayat sementara akan dihapus seketika.",
+                    text = s.burnMessage,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -547,7 +558,7 @@ fun BrowserScreen(controller: BrowserController) {
                         contentColor = MaterialTheme.colorScheme.onError,
                     ),
                 ) {
-                    Text("Bakar")
+                    Text(s.burnConfirmAction)
                 }
             },
             dismissButton = {
@@ -556,7 +567,7 @@ fun BrowserScreen(controller: BrowserController) {
                     shape = RoundedCornerShape(HardcorezRadii.Nested),
                     modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                    Text("Batal")
+                    Text(s.cancelAction)
                 }
             },
         )
@@ -603,6 +614,7 @@ private fun StartPage(
     onOpenSettings: () -> Unit,
 ) {
     val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
     val scrollState = rememberScrollState()
 
     val statusDotColor by animateColorAsState(
@@ -626,10 +638,10 @@ private fun StartPage(
     )
 
     val statusLine = when {
-        activeMode == PrivacyMode.HARDCORE -> "Terisolasi · Mode Ekstrem"
-        uBlockStatus == UBlockStatus.ACTIVE -> "uBlock aktif · Mode Seimbang"
-        uBlockStatus == UBlockStatus.INSTALLING -> "Pasang uBlock · Mode Seimbang"
-        else -> "uBlock gagal · Mode Seimbang"
+        activeMode == PrivacyMode.HARDCORE -> s.statusHardcore
+        uBlockStatus == UBlockStatus.ACTIVE -> s.statusUBlockActive
+        uBlockStatus == UBlockStatus.INSTALLING -> s.statusUBlockInstalling
+        else -> s.statusUBlockFailed
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -654,7 +666,7 @@ private fun StartPage(
                 ) {
                     Image(
                         painter = painterResource(R.drawable.ic_brand_logo),
-                        contentDescription = "Logo HardcorezBrowser",
+                        contentDescription = s.brandLogoDesc,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -689,7 +701,7 @@ private fun StartPage(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Settings,
-                        contentDescription = "Pengaturan",
+                        contentDescription = s.settingsLabel,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp),
                     )
@@ -717,19 +729,19 @@ private fun StartPage(
                         ) {
                             PostureMetric(
                                 value = totalBlocked.toString(),
-                                label = "Pelacak",
+                                label = s.metricTrackers,
                                 modifier = Modifier.weight(1f),
                             )
                             PostureMetricDivider(extraColors.hairline)
                             PostureMetric(
                                 value = totalStripped.toString(),
-                                label = "Parameter",
+                                label = s.metricParams,
                                 modifier = Modifier.weight(1f),
                             )
                             PostureMetricDivider(extraColors.hairline)
                             PostureMetric(
                                 value = tabCount.toString(),
-                                label = "Tab",
+                                label = s.metricTabs,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -751,7 +763,7 @@ private fun StartPage(
                                     UBlockStatus.INSTALLING -> extraColors.warning
                                     UBlockStatus.FAILED -> MaterialTheme.colorScheme.error
                                 },
-                                label = "uBlock",
+                                label = s.capUBlock,
                                 modifier = Modifier.weight(1f),
                             )
                             InlineCapabilityStatus(
@@ -760,7 +772,7 @@ private fun StartPage(
                                 } else {
                                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                                 },
-                                label = "HTTPS-Only",
+                                label = s.capHttpsOnly,
                                 modifier = Modifier.weight(1f),
                             )
                             InlineCapabilityStatus(
@@ -770,9 +782,9 @@ private fun StartPage(
                                     extraColors.shieldVerified
                                 },
                                 label = if (activeMode == PrivacyMode.HARDCORE) {
-                                    "Anti-Tangkap"
+                                    s.capAntiCapture
                                 } else {
-                                    "ETP Standar"
+                                    s.capEtpStandard
                                 },
                                 modifier = Modifier.weight(1f),
                             )
@@ -788,7 +800,7 @@ private fun StartPage(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "Akses Cepat",
+                                text = s.quickAccessTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 modifier = Modifier.semantics { heading() },
@@ -799,7 +811,7 @@ private fun StartPage(
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) {
                                 Text(
-                                    text = "Pustaka",
+                                    text = s.libraryActionLabel,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -814,7 +826,7 @@ private fun StartPage(
                                     .clickable(onClick = onOpenLibrary),
                             ) {
                                 Text(
-                                    text = "Belum ada bookmark. Buka Pustaka atau menu halaman untuk menyimpan.",
+                                    text = s.emptyBookmarksHint,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(14.dp),
@@ -983,6 +995,7 @@ private fun AddressBarStrip(
     onOpenMenu: () -> Unit,
 ) {
     val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
     val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(isEditingUrl) {
@@ -1074,7 +1087,7 @@ private fun AddressBarStrip(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Shield,
-                        contentDescription = "Perisai privasi",
+                        contentDescription = s.shieldDesc,
                         tint = if (activeMode == PrivacyMode.HARDCORE) {
                             extraColors.shieldHardcore
                         } else {
@@ -1149,7 +1162,7 @@ private fun AddressBarStrip(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Hapus teks alamat",
+                                    contentDescription = s.clearUrlDesc,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -1158,7 +1171,7 @@ private fun AddressBarStrip(
                     } else {
                         Text(
                             text = if (activeTab.url.isBlank()) {
-                                "Cari atau ketik URL"
+                                s.urlPlaceholder
                             } else {
                                 UrlSanitizer.displayHost(activeTab.url)
                             },
@@ -1184,9 +1197,9 @@ private fun AddressBarStrip(
                                         Icons.Outlined.Refresh
                                     },
                                     contentDescription = if (activeTab.isLoading) {
-                                        "Hentikan muat halaman"
+                                        s.stopLoadingDesc
                                     } else {
-                                        "Muat ulang halaman"
+                                        s.reloadDesc
                                     },
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(18.dp),
@@ -1203,7 +1216,7 @@ private fun AddressBarStrip(
             ) {
                 Icon(
                     imageVector = if (isEditingUrl) Icons.Outlined.Close else Icons.Outlined.MoreVert,
-                    contentDescription = if (isEditingUrl) "Batal ketik alamat" else "Menu browser",
+                    contentDescription = if (isEditingUrl) s.cancelEditDesc else s.menuDesc,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -1274,6 +1287,7 @@ private fun FindInPageBar(
     onClose: () -> Unit,
 ) {
     val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
     val findState = rememberTextFieldState()
     val focusRequester = remember { FocusRequester() }
 
@@ -1314,7 +1328,7 @@ private fun FindInPageBar(
                     ) {
                         if (findState.text.isEmpty()) {
                             Text(
-                                text = "Cari di halaman",
+                                text = s.findInPagePlaceholder,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1350,7 +1364,7 @@ private fun FindInPageBar(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.KeyboardArrowUp,
-                    contentDescription = "Hasil sebelumnya",
+                    contentDescription = s.findPrevDesc,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -1361,7 +1375,7 @@ private fun FindInPageBar(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.KeyboardArrowDown,
-                    contentDescription = "Hasil berikutnya",
+                    contentDescription = s.findNextDesc,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -1371,7 +1385,7 @@ private fun FindInPageBar(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Close,
-                    contentDescription = "Tutup pencarian",
+                    contentDescription = s.findCloseDesc,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -1392,6 +1406,7 @@ private fun NavActionStrip(
     onBurnClick: () -> Unit,
 ) {
     val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
     val modePillBg by animateColorAsState(
         targetValue = if (activeMode == PrivacyMode.HARDCORE) {
             MaterialTheme.colorScheme.primaryContainer
@@ -1439,7 +1454,7 @@ private fun NavActionStrip(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Kembali",
+                    contentDescription = s.backDesc,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -1451,7 +1466,7 @@ private fun NavActionStrip(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                    contentDescription = "Maju",
+                    contentDescription = s.forwardDesc,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -1471,7 +1486,7 @@ private fun NavActionStrip(
                 ) {
                     StatusDot(color = modeDotColor)
                     Text(
-                        text = activeMode.title,
+                        text = s.modeTitle(activeMode),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -1507,7 +1522,7 @@ private fun NavActionStrip(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.LocalFireDepartment,
-                    contentDescription = "Musnahkan semua tab dan data",
+                    contentDescription = s.burnDesc,
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(22.dp),
                 )

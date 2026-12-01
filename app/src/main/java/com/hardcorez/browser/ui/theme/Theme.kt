@@ -20,7 +20,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.hardcorez.browser.browser.AppLanguage
 import com.hardcorez.browser.engine.PrivacyMode
+import com.hardcorez.browser.ui.i18n.LocalAppStrings
+import com.hardcorez.browser.ui.i18n.appStringsFor
 
 object HardcorezRadii {
     val Sheet = 20.dp
@@ -230,6 +233,7 @@ val LocalHardcorezExtraColors = staticCompositionLocalOf {
 fun HardcorezTheme(
     mode: PrivacyMode,
     darkTheme: Boolean = isSystemInDarkTheme(),
+    language: AppLanguage = AppLanguage.INDONESIAN,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {
@@ -262,6 +266,7 @@ fun HardcorezTheme(
 
     CompositionLocalProvider(
         LocalHardcorezExtraColors provides extraColors,
+        LocalAppStrings provides appStringsFor(language),
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

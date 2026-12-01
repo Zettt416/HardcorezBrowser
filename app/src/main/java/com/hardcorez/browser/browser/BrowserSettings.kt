@@ -4,6 +4,11 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.hardcorez.browser.engine.PrivacyMode
 
+enum class AppLanguage(val label: String) {
+    INDONESIAN("Indonesia"),
+    ENGLISH("English"),
+}
+
 enum class ThemePreference(val label: String) {
     SYSTEM("Sistem"),
     DARK("Gelap"),
@@ -26,6 +31,7 @@ enum class SearchEngine(
 }
 
 data class BrowserSettings(
+    val language: AppLanguage = AppLanguage.INDONESIAN,
     val theme: ThemePreference = ThemePreference.SYSTEM,
     val addressBarPosition: AddressBarPosition = AddressBarPosition.BOTTOM,
     val searchEngine: SearchEngine = SearchEngine.DUCKDUCKGO,
@@ -47,6 +53,7 @@ class BrowserSettingsStore(context: Context) {
     fun load(): BrowserSettings {
         val defaults = BrowserSettings()
         return BrowserSettings(
+            language = enumOrDefault(prefs.getString(KEY_LANGUAGE, null), defaults.language),
             theme = enumOrDefault(prefs.getString(KEY_THEME, null), defaults.theme),
             addressBarPosition = enumOrDefault(
                 prefs.getString(KEY_ADDRESS_BAR_POSITION, null),
@@ -80,6 +87,7 @@ class BrowserSettingsStore(context: Context) {
 
     fun save(settings: BrowserSettings) {
         prefs.edit()
+            .putString(KEY_LANGUAGE, settings.language.name)
             .putString(KEY_THEME, settings.theme.name)
             .putString(KEY_ADDRESS_BAR_POSITION, settings.addressBarPosition.name)
             .putString(KEY_SEARCH_ENGINE, settings.searchEngine.name)
@@ -100,6 +108,7 @@ class BrowserSettingsStore(context: Context) {
 
     private companion object {
         const val PREFS_NAME = "hardcorez_browser_settings"
+        const val KEY_LANGUAGE = "language"
         const val KEY_THEME = "theme"
         const val KEY_ADDRESS_BAR_POSITION = "address_bar_position"
         const val KEY_SEARCH_ENGINE = "search_engine"

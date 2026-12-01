@@ -65,7 +65,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            HardcorezTheme(mode = mode, darkTheme = darkTheme) {
+            HardcorezTheme(
+                mode = mode,
+                darkTheme = darkTheme,
+                language = controller.settings.language,
+            ) {
                 BrowserScreen(controller = controller)
             }
         }

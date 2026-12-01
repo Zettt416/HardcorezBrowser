@@ -2,7 +2,7 @@
   <img src="assets/logo/hardcorez-browser-app-icon.svg" alt="Logo Orbit Void HardcorezBrowser" width="108" height="108" />
   <h1>HardcorezBrowser</h1>
   <p>Browser Android berbasis privasi dan keamanan yang ditenagai Mozilla GeckoView serta uBlock Origin bawaan, dirancang dengan sistem visual Hardcorez Obsidian &amp; Crimson Press.</p>
-  <p><a href="README.md">English</a> · <strong>Bahasa Indonesia</strong></p>
+  <p><a href="README.md">English</a> · <strong>Bahasa Indonesia</strong> · <a href="GUIDE.id.md">Panduan Pengguna</a></p>
 </div>
 
 ---
@@ -22,11 +22,16 @@
 - Panel **Perisai Privasi** dengan statistik langsung jumlah pelacak diblokir dan parameter pelacak yang dibuang per tab, serta kontrol cepat per situs (`HTTPS-Only`, `Blokir Pop-up`, `Situs Desktop`, `JavaScript`).
 
 ### 3. Fitur Browser Standar & Manajemen Memori
-- **Pengaturan Fleksibel Lokal:** Ubah tema (`Sistem`, `Gelap`, `Terang` yang sinkron dengan `prefers-color-scheme` halaman web), pilih posisi bilah alamat (`Bawah` atau `Atas`), pilih mesin pencari (`DuckDuckGo`, `Startpage`, `Brave Search`, `Google`), atur mode saat dibuka, toggle Akses Cepat, penghapus pelacak URL, simpan riwayat, dan konfirmasi sebelum Bakar.
+- **Pengaturan Fleksibel Lokal:** Ubah bahasa secara langsung (`Indonesia` / `English` tanpa restart), tema (`Sistem`, `Gelap`, `Terang` yang sinkron dengan `prefers-color-scheme` halaman web), pilih posisi bilah alamat (`Bawah` atau `Atas`), pilih mesin pencari (`DuckDuckGo`, `Startpage`, `Brave Search`, `Google`), atur mode saat dibuka, toggle Akses Cepat, penghapus pelacak URL, simpan riwayat, dan konfirmasi sebelum Bakar.
 - **Pustaka (Bookmark & Riwayat) + Saran URL:** Bookmark lokal tersimpan aman (tampil di `Akses Cepat`), riwayat sadar-privasi (hanya mencatat di Mode Seimbang jika diaktifkan, dan ludes saat Bakar), serta saran langsung saat mengetik alamat.
-- **Menu Cepat (`⋮`), Cari di Halaman & Unduhan:** Bookmark 1 ketukan, salin tautan, bagikan lewat Android Share, pencarian teks di halaman via GeckoView `SessionFinder` (`current/total`), serta pengalihan unduhan file ke Android `DownloadManager`.
+- **Menu Cepat (`⋮`), Panduan, Cari di Halaman & Unduhan:** Bookmark 1 ketukan, salin tautan, bagikan lewat Android Share, pencarian teks di halaman via GeckoView `SessionFinder` (`current/total`), pengalihan unduhan file ke Android `DownloadManager`, serta panel **Panduan (`?`)** langsung di dalam aplikasi.
 - **Tombol Bakar Seketika:** Menutup semua tab dan menghapus cookie, cache, data situs, serta riwayat secara instan.
 - **Manajemen Memori Per Tab (`TabMemoryPolicy`):** Tab background otomatis diredam lewat `setActive(false)` + `PRIORITY_DEFAULT`. Maksimal 4 tab terbaru dipertahankan aktif di RAM, selebihnya ditidurkan otomatis dengan menyimpan `SessionState` di memori (`restoreState` saat dibuka kembali) serta merespons tekanan RAM dari sistem lewat `onTrimMemory`.
+
+## Dokumentasi
+
+- [Panduan Pengguna (Bahasa Indonesia)](GUIDE.id.md) — Penjelasan lengkap mode privasi, Perisai Privasi, pengaturan, tombol Bakar, dan manajemen memori tab.
+- [User Guide (English)](GUIDE.md)
 
 ## Teknologi
 
