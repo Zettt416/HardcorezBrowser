@@ -1,0 +1,41 @@
+package com.hardcorez.browser.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class UrlSanitizerTest {
+    @Test
+    fun resolveInput_upgradesPlainDomainToHttps() {
+        val result = UrlSanitizer.resolveInput("example.com")
+        assertEquals("https://example.com", result.url)
+        assertEquals(0, result.strippedParamsCount)
+    }
+
+    @Test
+    fun resolveInput_upgradesHttpExceptLocalhost() {
+        assertEquals("https://example.com/news", UrlSanitizer.resolveInput("http://example.com/news").url)
+        assertEquals("http://localhost:8080/app", UrlSanitizer.resolveInput("http://localhost:8080/app").url)
+        assertEquals("http://127.0.0.1:3000", UrlSanitizer.resolveInput("127.0.0.1:3000").url)
+    }
+
+    @Test
+    fun resolveInput_convertsSearchPhraseToDuckDuckGoQuery() {
+        val result = UrlSanitizer.resolveInput("cara kerja browser")
+        assertEquals("https://duckduckgo.com/?q=cara+kerja+browser", result.url)
+        assertEquals(0, result.strippedParamsCount)
+    }
+
+    @Test
+    fun stripTrackingParams_removesTrackersAndKeepsFunctionalParams() {
+        val input = "https://example.com/watch?v=abc123&utm_source=ig&fbclid=xyz&gclid=999&si=track&page=2"
+        val result = UrlSanitizer.stripTrackingParams(input)
+        assertEquals("https://example.com/watch?v=abc123&page=2", result.url)
+        assertEquals(4, result.strippedParamsCount)
+    }
+
+    @Test
+    fun displayHost_returnsCleanHostWithoutWww() {
+        assertEquals("wikipedia.org", UrlSanitizer.displayHost("https://www.wikipedia.org/wiki/Android"))
+        assertEquals("duckduckgo.com", UrlSanitizer.displayHost("https://duckduckgo.com/?q=test"))
+    }
+}

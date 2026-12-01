@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>HardcorezBrowser App Icon - Orbit Void</title>
+  <rect width="256" height="256" fill="#0E0E12"/>
+
+  <!-- Rear orbital band (behind sphere, deep crimson #9F1239) -->
+  <g transform="rotate(-18 128 140)">
+    <path fill="#09090D" d="M12,140 A116,36 0 0 1 244,140 A116,22 0 0 0 12,140 Z"/>
+    <path fill="#9F1239" d="M20,140 A108,30 0 0 1 236,140 A108,18 0 0 0 20,140 Z"/>
+  </g>
+
+  <!-- Central faceless obsidian sphere -->
+  <circle cx="128" cy="124" r="74" fill="#09090D"/>
+  <circle cx="128" cy="124" r="68" fill="#E11D48"/>
+  <path fill="#9F1239" d="M176.08,75.92 A68,68 0 0 1 79.92,172.08 Z"/>
+  <circle cx="128" cy="124" r="61" fill="#09090D"/>
+  <circle cx="128" cy="124" r="56" fill="#14141B"/>
+
+  <!-- Faceless Hardcorez White Shadow Grin -->
+  <g transform="translate(20.5 -8.0) scale(0.84)">
+    <path fill="#FFFFFF" d="M70,148 C104,170 152,170 186,148 C174,176 154,194 128,194 C102,194 82,176 70,148 Z"/>
+    <path fill="#14141B" d="M78,162 L92,176 L98,164 L109,175 L99,170 L92,182 L74,164 Z"/>
+    <path fill="#14141B" d="M178,162 L164,176 L158,164 L147,175 L157,170 L164,182 L182,164 Z"/>
+  </g>
+
+  <!-- Front sweeping orbital band -->
+  <g transform="rotate(-18 128 140)">
+    <path fill="#09090D" d="M12,140 A116,52 0 0 0 244,140 A116,23 0 0 1 12,140 Z"/>
+    <path fill="#E11D48" d="M20,140 A108,43 0 0 0 236,140 A108,26 0 0 1 20,140 Z"/>
+  </g>
+</svg>
