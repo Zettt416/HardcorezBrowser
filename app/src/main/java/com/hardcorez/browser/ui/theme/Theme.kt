@@ -1,5 +1,6 @@
 package com.hardcorez.browser.ui.theme
 
+import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -7,126 +8,177 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.hardcorez.browser.engine.PrivacyMode
+
+object HardcorezRadii {
+    val Sheet = 20.dp
+    val Card = 16.dp
+    val Container = 14.dp
+    val Control = 12.dp
+    val Nested = 10.dp
+    val Stamp = 6.dp
+}
+
+object HardcorezMotion {
+    const val FastMs = 160
+    const val StandardMs = 200
+}
 
 @Immutable
 data class HardcorezExtraColors(
+    val brandAccent: Color,
+    val onBrandAccent: Color,
     val shieldVerified: Color,
     val shieldHardcore: Color,
     val warning: Color,
+    val surfaceTrough: Color,
+    val hairline: Color,
+    val controlBorder: Color,
 )
 
 private val BalancedLightColors: ColorScheme = lightColorScheme(
-    primary = Color(0xFF0F172A),
+    primary = Color(0xFF141418),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE2E8F0),
-    onPrimaryContainer = Color(0xFF0F172A),
-    secondary = Color(0xFF1E3A8A),
+    primaryContainer = Color(0xFFE4E1D9),
+    onPrimaryContainer = Color(0xFF141418),
+    secondary = Color(0xFF55535E),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFDBEAFE),
-    onSecondaryContainer = Color(0xFF1E3A8A),
-    tertiary = Color(0xFF047857),
+    secondaryContainer = Color(0xFFEFEDE8),
+    onSecondaryContainer = Color(0xFF141418),
+    tertiary = Color(0xFF146C43),
     onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFF8FAFC),
-    onBackground = Color(0xFF020617),
-    surface = Color(0xFFF8FAFC),
-    onSurface = Color(0xFF020617),
-    surfaceVariant = Color(0xFFE8ECF1),
-    onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFFCBD5E1),
-    outlineVariant = Color(0xFFE2E8F0),
-    error = Color(0xFFDC2626),
+    background = Color(0xFFF7F6F3),
+    onBackground = Color(0xFF141418),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF141418),
+    surfaceVariant = Color(0xFFEFEDE8),
+    onSurfaceVariant = Color(0xFF55535E),
+    surfaceContainerLowest = Color(0xFFF7F6F3),
+    surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFEFEDE8),
+    surfaceContainerHighest = Color(0xFFE4E1D9),
+    outline = Color(0xFF7A7785),
+    outlineVariant = Color(0xFFE4E1D9),
+    error = Color(0xFFB42318),
     onError = Color(0xFFFFFFFF),
 )
 
 private val BalancedDarkColors: ColorScheme = darkColorScheme(
-    primary = Color(0xFF38BDF8),
-    onPrimary = Color(0xFF082F49),
-    primaryContainer = Color(0xFF0C4A6E),
-    onPrimaryContainer = Color(0xFFE0F2FE),
-    secondary = Color(0xFF93C5FD),
-    onSecondary = Color(0xFF0F172A),
-    secondaryContainer = Color(0xFF1E293B),
-    onSecondaryContainer = Color(0xFFE2E8F0),
+    primary = Color(0xFFF5F4F7),
+    onPrimary = Color(0xFF0B0B0F),
+    primaryContainer = Color(0xFF252531),
+    onPrimaryContainer = Color(0xFFF5F4F7),
+    secondary = Color(0xFFA6A4B2),
+    onSecondary = Color(0xFF0B0B0F),
+    secondaryContainer = Color(0xFF1E1E27),
+    onSecondaryContainer = Color(0xFFF5F4F7),
     tertiary = Color(0xFF34D399),
-    onTertiary = Color(0xFF022C22),
-    background = Color(0xFF0B1120),
-    onBackground = Color(0xFFF1F5F9),
-    surface = Color(0xFF111827),
-    onSurface = Color(0xFFF1F5F9),
-    surfaceVariant = Color(0xFF1E293B),
-    onSurfaceVariant = Color(0xFF94A3B8),
-    outline = Color(0xFF334155),
-    outlineVariant = Color(0xFF1E293B),
-    error = Color(0xFFF87171),
-    onError = Color(0xFF450A0A),
+    onTertiary = Color(0xFF052E16),
+    background = Color(0xFF0B0B0F),
+    onBackground = Color(0xFFF5F4F7),
+    surface = Color(0xFF14141A),
+    onSurface = Color(0xFFF5F4F7),
+    surfaceVariant = Color(0xFF1E1E27),
+    onSurfaceVariant = Color(0xFFA6A4B2),
+    surfaceContainerLowest = Color(0xFF0B0B0F),
+    surfaceContainerLow = Color(0xFF14141A),
+    surfaceContainer = Color(0xFF14141A),
+    surfaceContainerHigh = Color(0xFF1E1E27),
+    surfaceContainerHighest = Color(0xFF252531),
+    outline = Color(0xFF626172),
+    outlineVariant = Color(0xFF252531),
+    error = Color(0xFFFB7185),
+    onError = Color(0xFF4C0519),
 )
 
 private val HardcoreLightColors: ColorScheme = lightColorScheme(
-    primary = Color(0xFFB45309),
+    primary = Color(0xFFBE123C),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFEF3C7),
-    onPrimaryContainer = Color(0xFF78350F),
-    secondary = Color(0xFF18181B),
+    primaryContainer = Color(0xFFFDECEF),
+    onPrimaryContainer = Color(0xFF4C0519),
+    secondary = Color(0xFF141418),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFF4F4F5),
-    onSecondaryContainer = Color(0xFF18181B),
-    tertiary = Color(0xFF92400E),
+    secondaryContainer = Color(0xFFF2ECEE),
+    onSecondaryContainer = Color(0xFF141418),
+    tertiary = Color(0xFF146C43),
     onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFFAFAFA),
-    onBackground = Color(0xFF09090B),
+    background = Color(0xFFFAF7F8),
+    onBackground = Color(0xFF141418),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF09090B),
-    surfaceVariant = Color(0xFFF4F4F5),
-    onSurfaceVariant = Color(0xFF52525B),
-    outline = Color(0xFFD4D4D8),
-    outlineVariant = Color(0xFFE4E4E7),
-    error = Color(0xFFDC2626),
+    onSurface = Color(0xFF141418),
+    surfaceVariant = Color(0xFFF2ECEE),
+    onSurfaceVariant = Color(0xFF55535E),
+    surfaceContainerLowest = Color(0xFFFAF7F8),
+    surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFF2ECEE),
+    surfaceContainerHighest = Color(0xFFE8DCE0),
+    outline = Color(0xFF7A7785),
+    outlineVariant = Color(0xFFE8DCE0),
+    error = Color(0xFFB42318),
     onError = Color(0xFFFFFFFF),
 )
 
 private val HardcoreDarkColors: ColorScheme = darkColorScheme(
-    primary = Color(0xFFF59E0B),
-    onPrimary = Color(0xFF18181B),
-    primaryContainer = Color(0xFF451A03),
-    onPrimaryContainer = Color(0xFFFDE68A),
-    secondary = Color(0xFFE4E4E7),
-    onSecondary = Color(0xFF18181B),
-    secondaryContainer = Color(0xFF27272A),
-    onSecondaryContainer = Color(0xFFF4F4F5),
-    tertiary = Color(0xFFFBBF24),
-    onTertiary = Color(0xFF18181B),
-    background = Color(0xFF09090B),
-    onBackground = Color(0xFFF4F4F5),
-    surface = Color(0xFF141418),
-    onSurface = Color(0xFFF4F4F5),
-    surfaceVariant = Color(0xFF27272A),
-    onSurfaceVariant = Color(0xFFA1A1AA),
-    outline = Color(0xFF3F3F46),
-    outlineVariant = Color(0xFF27272A),
-    error = Color(0xFFEF4444),
-    onError = Color(0xFFFFFFFF),
+    primary = Color(0xFFF43F5E),
+    onPrimary = Color(0xFF0B0B0F),
+    primaryContainer = Color(0xFF291219),
+    onPrimaryContainer = Color(0xFFFCE7EB),
+    secondary = Color(0xFFF5F4F7),
+    onSecondary = Color(0xFF09090D),
+    secondaryContainer = Color(0xFF1E1E27),
+    onSecondaryContainer = Color(0xFFF5F4F7),
+    tertiary = Color(0xFF34D399),
+    onTertiary = Color(0xFF052E16),
+    background = Color(0xFF09090D),
+    onBackground = Color(0xFFF5F4F7),
+    surface = Color(0xFF14141A),
+    onSurface = Color(0xFFF5F4F7),
+    surfaceVariant = Color(0xFF1E1E27),
+    onSurfaceVariant = Color(0xFFA6A4B2),
+    surfaceContainerLowest = Color(0xFF09090D),
+    surfaceContainerLow = Color(0xFF14141A),
+    surfaceContainer = Color(0xFF14141A),
+    surfaceContainerHigh = Color(0xFF1E1E27),
+    surfaceContainerHighest = Color(0xFF291219),
+    outline = Color(0xFF626172),
+    outlineVariant = Color(0xFF2B1D24),
+    error = Color(0xFFFB7185),
+    onError = Color(0xFF4C0519),
 )
 
 private val HardcorezTypography = Typography(
     headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.5).sp,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.4).sp,
+    ),
+    titleLarge = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.2).sp,
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
+        fontSize = 15.sp,
         lineHeight = 22.sp,
     ),
     bodyMedium = TextStyle(
@@ -134,6 +186,12 @@ private val HardcorezTypography = Typography(
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
+    ),
+    bodySmall = TextStyle(
+        fontFamily = FontFamily.SansSerif,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.5.sp,
+        lineHeight = 18.sp,
     ),
     labelLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -157,9 +215,14 @@ private val HardcorezTypography = Typography(
 
 val LocalHardcorezExtraColors = staticCompositionLocalOf {
     HardcorezExtraColors(
-        shieldVerified = Color(0xFF10B981),
-        shieldHardcore = Color(0xFFF59E0B),
-        warning = Color(0xFFEF4444),
+        brandAccent = Color(0xFFF43F5E),
+        onBrandAccent = Color(0xFF0B0B0F),
+        shieldVerified = Color(0xFF34D399),
+        shieldHardcore = Color(0xFFF43F5E),
+        warning = Color(0xFFFBBF24),
+        surfaceTrough = Color(0xFF1E1E27),
+        hairline = Color(0xFF252531),
+        controlBorder = Color(0xFF626172),
     )
 }
 
@@ -177,12 +240,27 @@ fun HardcorezTheme(
     }
 
     val extraColors = HardcorezExtraColors(
-        shieldVerified = if (darkTheme) Color(0xFF34D399) else Color(0xFF047857),
-        shieldHardcore = if (darkTheme) Color(0xFFF59E0B) else Color(0xFFB45309),
-        warning = if (darkTheme) Color(0xFFF87171) else Color(0xFFDC2626),
+        brandAccent = if (darkTheme) Color(0xFFF43F5E) else Color(0xFFBE123C),
+        onBrandAccent = if (darkTheme) Color(0xFF0B0B0F) else Color(0xFFFFFFFF),
+        shieldVerified = if (darkTheme) Color(0xFF34D399) else Color(0xFF146C43),
+        shieldHardcore = if (darkTheme) Color(0xFFF43F5E) else Color(0xFFBE123C),
+        warning = if (darkTheme) Color(0xFFFBBF24) else Color(0xFF9A4D00),
+        surfaceTrough = colorScheme.surfaceVariant,
+        hairline = colorScheme.outlineVariant,
+        controlBorder = colorScheme.outline,
     )
 
-    androidx.compose.runtime.CompositionLocalProvider(
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            insetsController.isAppearanceLightStatusBars = !darkTheme
+            insetsController.isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
+
+    CompositionLocalProvider(
         LocalHardcorezExtraColors provides extraColors,
     ) {
         MaterialTheme(

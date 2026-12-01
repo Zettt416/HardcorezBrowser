@@ -39,6 +39,7 @@ object UrlSanitizer {
     fun resolveInput(
         raw: String,
         searchBaseUrl: String = "https://duckduckgo.com/?q=",
+        stripTracking: Boolean = true,
     ): SanitizedUrl {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return SanitizedUrl("", 0)
@@ -74,7 +75,7 @@ object UrlSanitizer {
             }
         }
 
-        return stripTrackingParams(withScheme)
+        return if (stripTracking) stripTrackingParams(withScheme) else SanitizedUrl(withScheme, 0)
     }
 
     fun stripTrackingParams(url: String): SanitizedUrl {

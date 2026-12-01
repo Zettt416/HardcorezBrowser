@@ -1,5 +1,13 @@
 package com.hardcorez.browser.browser
 
+import android.app.DownloadManager
+import android.content.ComponentCallbacks2
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.webkit.URLUtil
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +22,7 @@ import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
+import org.mozilla.geckoview.WebResponse
 import java.util.UUID
 
 data class BrowserTab(
@@ -31,6 +40,9 @@ data class BrowserTab(
     val strippedParamsCount: Int = 0,
     val desktopMode: Boolean = false,
     val javascriptEnabled: Boolean = true,
+    val lastAccessedAt: Long = 0L,
+    val isHibernated: Boolean = false,
+    val savedState: GeckoSession.SessionState? = null,
 )
 
 /**
@@ -39,25 +51,53 @@ data class BrowserTab(
 class BrowserController(
     private val runtime: GeckoRuntime,
     initialUrl: String? = null,
+    private val appContext: Context? = null,
+    private val settingsStore: BrowserSettingsStore? = null,
+    private val dataStore: BrowserDataStore? = null,
 ) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val initialSettings = settingsStore?.load() ?: BrowserSettings()
+    private var accessSeq = 0L
+
+    var settings by mutableStateOf(initialSettings)
+        private set
+
     val tabs = mutableStateListOf<BrowserTab>()
+    val bookmarks = mutableStateListOf<BookmarkItem>()
+    val history = mutableStateListOf<HistoryItem>()
+    val downloads = mutableStateListOf<DownloadItem>()
 
     var activeTabId by mutableStateOf("")
         private set
 
-    var activeMode by mutableStateOf(PrivacyMode.BALANCED)
+    var activeMode by mutableStateOf(initialSettings.defaultMode)
         private set
 
-    var httpsOnlyEnabled by mutableStateOf(true)
+    var httpsOnlyEnabled by mutableStateOf(initialSettings.httpsOnly)
         private set
 
-    var blockPopupsEnabled by mutableStateOf(true)
+    var blockPopupsEnabled by mutableStateOf(initialSettings.blockPopups)
         private set
 
     var pendingBlockedPopupUrl by mutableStateOf<String?>(null)
         private set
 
+    var pendingDownloadNotice by mutableStateOf<String?>(null)
+        private set
+
     var isFullScreen by mutableStateOf(false)
+        private set
+
+    var isFindingInPage by mutableStateOf(false)
+        private set
+
+    var findQuery by mutableStateOf("")
+        private set
+
+    var findMatchCurrent by mutableStateOf(0)
+        private set
+
+    var findMatchTotal by mutableStateOf(0)
         private set
 
     var uBlockStatus by mutableStateOf(UBlockStatus.INSTALLING)
@@ -67,6 +107,13 @@ class BrowserController(
         get() = tabs.firstOrNull { it.id == activeTabId } ?: tabs.first()
 
     init {
+        dataStore?.let { store ->
+            bookmarks.addAll(store.loadBookmarks())
+            history.addAll(store.loadHistory())
+            downloads.addAll(store.loadDownloads())
+        } ?: bookmarks.addAll(BrowserDataCodec.defaultBookmarks())
+
+        GeckoEngine.applyPreferredColorScheme(runtime, initialSettings.theme)
         GeckoEngine.applyMode(runtime, activeMode, httpsOnlyEnabled)
         installUBlockOrigin()
         openTab(mode = activeMode, initialUrl = initialUrl)
@@ -97,19 +144,22 @@ class BrowserController(
             allowJavascript = true,
             openImmediately = openImmediately,
         )
+        val accessOrder = if (select) ++accessSeq else accessSeq
         val tab = BrowserTab(
             id = id,
             mode = mode,
             session = session,
             url = if (!openImmediately) initialUrl.orEmpty() else "",
             title = if (mode == PrivacyMode.HARDCORE) "Tab Ekstrem" else "Tab Baru",
+            lastAccessedAt = accessOrder,
         )
         attachDelegates(id, session)
         tabs.add(tab)
         if (select) {
             activeTabId = id
             switchActiveModeIfNeeded(mode)
-            syncActiveWebExtensionTab()
+            syncActiveTabState()
+            enforceTabMemoryBudget()
         }
         if (openImmediately && !initialUrl.isNullOrBlank()) {
             loadUrlInTab(id, initialUrl)
@@ -119,16 +169,23 @@ class BrowserController(
 
     fun selectTab(tabId: String) {
         val target = tabs.firstOrNull { it.id == tabId } ?: return
+        closeFindInPage()
         activeTabId = target.id
         isFullScreen = false
+        updateTab(target.id) { it.copy(lastAccessedAt = ++accessSeq) }
+        wakeTabIfNeeded(target.id)
         switchActiveModeIfNeeded(target.mode)
-        syncActiveWebExtensionTab()
+        syncActiveTabState()
+        enforceTabMemoryBudget()
     }
 
     fun closeTab(tabId: String) {
         val index = tabs.indexOfFirst { it.id == tabId }
         if (index == -1) return
 
+        if (tabId == activeTabId) {
+            closeFindInPage()
+        }
         val removed = tabs.removeAt(index)
         if (removed.session.isOpen) {
             removed.session.close()
@@ -140,13 +197,17 @@ class BrowserController(
         } else if (activeTabId == tabId) {
             val next = tabs[index.coerceAtMost(tabs.lastIndex)]
             activeTabId = next.id
+            updateTab(next.id) { it.copy(lastAccessedAt = ++accessSeq) }
+            wakeTabIfNeeded(next.id)
             switchActiveModeIfNeeded(next.mode)
-            syncActiveWebExtensionTab()
+            syncActiveTabState()
+            enforceTabMemoryBudget()
         }
     }
 
     fun switchMode(newMode: PrivacyMode) {
         if (activeMode == newMode && activeTab.mode == newMode) return
+        closeFindInPage()
         activeMode = newMode
         GeckoEngine.applyMode(runtime, newMode, httpsOnlyEnabled)
 
@@ -156,17 +217,89 @@ class BrowserController(
         val existing = tabs.lastOrNull { it.mode == newMode }
         if (existing != null) {
             activeTabId = existing.id
-            syncActiveWebExtensionTab()
+            updateTab(existing.id) { it.copy(lastAccessedAt = ++accessSeq) }
+            wakeTabIfNeeded(existing.id)
+            syncActiveTabState()
+            enforceTabMemoryBudget()
         } else {
             openTab(mode = newMode, select = true)
         }
     }
 
-    private fun syncActiveWebExtensionTab() {
+    fun onTrimMemory(level: Int) {
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ->
+                enforceTabMemoryBudget(maxLiveTabs = 1)
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN ->
+                enforceTabMemoryBudget(maxLiveTabs = 2)
+        }
+    }
+
+    private fun syncActiveTabState() {
         val extController = runtime.webExtensionController
         tabs.forEach { tab ->
+            if (!tab.isHibernated && tab.session.isOpen) {
+                val isActive = tab.id == activeTabId
+                tab.session.setActive(isActive)
+                tab.session.setPriorityHint(
+                    if (isActive) GeckoSession.PRIORITY_HIGH else GeckoSession.PRIORITY_DEFAULT,
+                )
+                extController.setTabActive(tab.session, isActive)
+            }
+        }
+    }
+
+    private fun wakeTabIfNeeded(tabId: String) {
+        val tab = tabs.firstOrNull { it.id == tabId } ?: return
+        if (!tab.isHibernated) return
+
+        val newSession = GeckoEngine.createSession(
+            runtime = runtime,
+            mode = tab.mode,
+            desktopMode = tab.desktopMode,
+            allowJavascript = tab.javascriptEnabled,
+            openImmediately = true,
+        )
+        attachDelegates(tab.id, newSession)
+        updateTab(tab.id) {
+            it.copy(
+                session = newSession,
+                isHibernated = false,
+                isLoading = it.url.isNotBlank(),
+            )
+        }
+        val state = tab.savedState
+        if (state != null) {
+            newSession.restoreState(state)
+        } else if (tab.url.isNotBlank()) {
+            newSession.loadUri(tab.url)
+        }
+    }
+
+    private fun enforceTabMemoryBudget(maxLiveTabs: Int = TabMemoryPolicy.DEFAULT_MAX_LIVE_TABS) {
+        val candidates = tabs.map {
+            TabMemoryCandidate(
+                id = it.id,
+                lastAccessedAt = it.lastAccessedAt,
+                isOpen = it.session.isOpen,
+                isHibernated = it.isHibernated,
+            )
+        }
+        val toHibernate = TabMemoryPolicy.selectTabIdsToHibernate(
+            candidates = candidates,
+            activeTabId = activeTabId,
+            maxLiveTabs = maxLiveTabs,
+        )
+        toHibernate.forEach { id ->
+            val tab = tabs.firstOrNull { it.id == id } ?: return@forEach
             if (tab.session.isOpen) {
-                extController.setTabActive(tab.session, tab.id == activeTabId)
+                tab.session.close()
+            }
+            updateTab(id) {
+                it.copy(
+                    isHibernated = true,
+                    isLoading = false,
+                )
             }
         }
     }
@@ -209,17 +342,180 @@ class BrowserController(
         }
     }
 
+    fun updateSettings(transform: (BrowserSettings) -> BrowserSettings) {
+        val previous = settings
+        val next = transform(previous)
+        if (next == previous) return
+
+        settings = next
+        settingsStore?.save(next)
+
+        httpsOnlyEnabled = next.httpsOnly
+        blockPopupsEnabled = next.blockPopups
+
+        if (previous.httpsOnly != next.httpsOnly) {
+            GeckoEngine.applyMode(runtime, activeMode, next.httpsOnly)
+        }
+        if (previous.theme != next.theme) {
+            GeckoEngine.applyPreferredColorScheme(runtime, next.theme)
+        }
+    }
+
+    fun resetSettings() {
+        updateSettings { BrowserSettings() }
+    }
+
     fun toggleHttpsOnly() {
-        httpsOnlyEnabled = !httpsOnlyEnabled
-        GeckoEngine.applyMode(runtime, activeMode, httpsOnlyEnabled)
+        updateSettings { it.copy(httpsOnly = !it.httpsOnly) }
     }
 
     fun toggleBlockPopups() {
-        blockPopupsEnabled = !blockPopupsEnabled
+        updateSettings { it.copy(blockPopups = !it.blockPopups) }
     }
 
     fun consumeBlockedPopupPrompt() {
         pendingBlockedPopupUrl = null
+    }
+
+    fun consumeDownloadNotice() {
+        pendingDownloadNotice = null
+    }
+
+    fun isBookmarked(url: String): Boolean {
+        if (url.isBlank()) return false
+        val key = BrowserDataCodec.normalizeUrlKey(url)
+        return bookmarks.any { BrowserDataCodec.normalizeUrlKey(it.url) == key }
+    }
+
+    fun toggleBookmarkForActiveTab(): Boolean {
+        val tab = activeTab
+        if (tab.url.isBlank()) return false
+        val key = BrowserDataCodec.normalizeUrlKey(tab.url)
+        val existingIdx = bookmarks.indexOfFirst { BrowserDataCodec.normalizeUrlKey(it.url) == key }
+        return if (existingIdx != -1) {
+            bookmarks.removeAt(existingIdx)
+            dataStore?.saveBookmarks(bookmarks.toList())
+            false
+        } else {
+            val cleanTitle = tab.title.trim().ifEmpty { UrlSanitizer.displayHost(tab.url) }
+            bookmarks.add(
+                0,
+                BookmarkItem(
+                    id = UUID.randomUUID().toString(),
+                    title = cleanTitle,
+                    url = tab.url,
+                    createdAt = System.currentTimeMillis(),
+                ),
+            )
+            dataStore?.saveBookmarks(bookmarks.toList())
+            true
+        }
+    }
+
+    fun removeBookmark(id: String) {
+        if (bookmarks.removeAll { it.id == id }) {
+            dataStore?.saveBookmarks(bookmarks.toList())
+        }
+    }
+
+    fun removeHistoryItem(id: String) {
+        if (history.removeAll { it.id == id }) {
+            dataStore?.saveHistory(history.toList())
+        }
+    }
+
+    fun clearHistory() {
+        history.clear()
+        dataStore?.saveHistory(emptyList())
+    }
+
+    fun clearDownloadHistory() {
+        downloads.clear()
+        dataStore?.saveDownloads(emptyList())
+    }
+
+    fun searchSuggestions(query: String, limit: Int = 4): List<Pair<String, String>> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return emptyList()
+        val seen = HashSet<String>()
+        val results = ArrayList<Pair<String, String>>(limit)
+
+        fun tryAdd(title: String, url: String) {
+            if (results.size >= limit) return
+            val key = BrowserDataCodec.normalizeUrlKey(url)
+            if (seen.contains(key)) return
+            if (title.lowercase().contains(q) || url.lowercase().contains(q)) {
+                seen.add(key)
+                results.add(title to url)
+            }
+        }
+
+        bookmarks.forEach { tryAdd(it.title, it.url) }
+        history.forEach { tryAdd(it.title, it.url) }
+        return results
+    }
+
+    fun openFindInPage() {
+        if (activeTab.url.isBlank()) return
+        isFindingInPage = true
+        runFinder(findQuery, 0)
+    }
+
+    fun updateFindQuery(query: String) {
+        findQuery = query
+        if (isFindingInPage) {
+            runFinder(query, 0)
+        }
+    }
+
+    fun findNext() {
+        if (findQuery.isNotEmpty()) {
+            runFinder(findQuery, 0)
+        }
+    }
+
+    fun findPrevious() {
+        if (findQuery.isNotEmpty()) {
+            runFinder(findQuery, GeckoSession.FINDER_FIND_BACKWARDS)
+        }
+    }
+
+    fun closeFindInPage() {
+        if (!isFindingInPage && findQuery.isEmpty()) return
+        isFindingInPage = false
+        findQuery = ""
+        findMatchCurrent = 0
+        findMatchTotal = 0
+        tabs.firstOrNull { it.id == activeTabId }?.session?.finder?.clear()
+    }
+
+    private fun runFinder(query: String, flags: Int) {
+        val session = tabs.firstOrNull { it.id == activeTabId }?.session ?: return
+        if (query.isEmpty()) {
+            session.finder.clear()
+            findMatchCurrent = 0
+            findMatchTotal = 0
+            return
+        }
+        session.finder.displayFlags = GeckoSession.FINDER_DISPLAY_HIGHLIGHT_ALL
+        session.finder.find(query, flags).then<Void>(
+            { result ->
+                mainHandler.post {
+                    if (isFindingInPage && findQuery == query) {
+                        findMatchCurrent = if (result != null && result.found) result.current else 0
+                        findMatchTotal = result?.total ?: 0
+                    }
+                }
+                null
+            },
+            {
+                mainHandler.post {
+                    findMatchCurrent = 0
+                    findMatchTotal = 0
+                }
+                null
+            },
+        )
     }
 
     fun exitFullScreen() {
@@ -255,7 +551,9 @@ class BrowserController(
 
     fun burnAll(onDone: () -> Unit) {
         val modeAfterBurn = activeMode
+        closeFindInPage()
         isFullScreen = false
+        clearHistory()
         val oldTabs = tabs.toList()
         tabs.clear()
         oldTabs.forEach {
@@ -283,7 +581,11 @@ class BrowserController(
     }
 
     private fun loadUrlInTab(tabId: String, rawInput: String) {
-        val sanitized = UrlSanitizer.resolveInput(rawInput)
+        val sanitized = UrlSanitizer.resolveInput(
+            raw = rawInput,
+            searchBaseUrl = settings.searchEngine.queryUrl,
+            stripTracking = settings.stripTrackingParams,
+        )
         if (sanitized.url.isBlank()) return
 
         val tab = tabs.firstOrNull { it.id == tabId } ?: return
@@ -303,12 +605,41 @@ class BrowserController(
                 val cleanTitle = title?.trim().orEmpty()
                 if (cleanTitle.isNotEmpty()) {
                     updateTab(tabId) { it.copy(title = cleanTitle) }
+                    val tabUrl = tabs.firstOrNull { it.id == tabId }?.url.orEmpty()
+                    val top = history.firstOrNull()
+                    if (
+                        tabUrl.isNotBlank() &&
+                        top != null &&
+                        BrowserDataCodec.normalizeUrlKey(top.url) == BrowserDataCodec.normalizeUrlKey(tabUrl) &&
+                        top.title != cleanTitle
+                    ) {
+                        history[0] = top.copy(title = cleanTitle)
+                        dataStore?.saveHistory(history.toList())
+                    }
                 }
             }
 
             override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
                 if (tabId == activeTabId) {
                     isFullScreen = fullScreen
+                }
+            }
+
+            override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
+                val uri = response.uri
+                val lower = uri.lowercase()
+                if (!lower.startsWith("http://") && !lower.startsWith("https://")) return
+
+                val disposition = response.headers.entries
+                    .firstOrNull { it.key.equals("content-disposition", ignoreCase = true) }
+                    ?.value
+                val mimeType = response.headers.entries
+                    .firstOrNull { it.key.equals("content-type", ignoreCase = true) }
+                    ?.value
+                val fileName = URLUtil.guessFileName(uri, disposition, mimeType)
+
+                mainHandler.post {
+                    enqueueDownload(uri = uri, fileName = fileName, mimeType = mimeType)
                 }
             }
         }
@@ -326,6 +657,12 @@ class BrowserController(
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 updateTab(tabId) { it.copy(isLoading = false, progress = 100) }
+                if (success) {
+                    val tab = tabs.firstOrNull { it.id == tabId }
+                    if (tab != null && tab.mode == PrivacyMode.BALANCED && settings.saveHistory) {
+                        recordHistory(tab.url, tab.title)
+                    }
+                }
             }
 
             override fun onProgressChange(session: GeckoSession, progress: Int) {
@@ -337,6 +674,13 @@ class BrowserController(
                 securityInfo: GeckoSession.ProgressDelegate.SecurityInformation,
             ) {
                 updateTab(tabId) { it.copy(isSecure = securityInfo.isSecure) }
+            }
+
+            override fun onSessionStateChange(
+                session: GeckoSession,
+                sessionState: GeckoSession.SessionState,
+            ) {
+                updateTab(tabId) { it.copy(savedState = sessionState) }
             }
         }
 
@@ -520,6 +864,64 @@ class BrowserController(
         updateTab(tabId) { it.copy(blockedCount = it.blockedCount + 1) }
         if (uri.isNotBlank() && uri != "about:blank") {
             pendingBlockedPopupUrl = uri
+        }
+    }
+
+    private fun recordHistory(url: String, title: String) {
+        val snapshot = history.toList()
+        val updated = BrowserDataCodec.recordHistoryEntry(
+            current = snapshot,
+            url = url,
+            title = title,
+            now = System.currentTimeMillis(),
+        )
+        if (updated !== snapshot) {
+            history.clear()
+            history.addAll(updated)
+            dataStore?.saveHistory(updated)
+        }
+    }
+
+    private fun enqueueDownload(
+        uri: String,
+        fileName: String,
+        mimeType: String?,
+    ) {
+        val ctx = appContext
+        val dm = ctx?.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+        if (ctx != null && dm != null) {
+            val request = DownloadManager.Request(Uri.parse(uri)).apply {
+                setTitle(fileName)
+                setDescription(UrlSanitizer.displayHost(uri))
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                if (!mimeType.isNullOrBlank()) {
+                    setMimeType(mimeType.substringBefore(';').trim())
+                }
+                try {
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                } catch (_: Exception) {
+                    setDestinationInExternalFilesDir(ctx, Environment.DIRECTORY_DOWNLOADS, fileName)
+                }
+            }
+            try {
+                dm.enqueue(request)
+                downloads.add(
+                    0,
+                    DownloadItem(
+                        id = UUID.randomUUID().toString(),
+                        fileName = fileName,
+                        url = uri,
+                        timestamp = System.currentTimeMillis(),
+                    ),
+                )
+                if (downloads.size > 50) {
+                    downloads.removeRange(50, downloads.size)
+                }
+                dataStore?.saveDownloads(downloads.toList())
+                pendingDownloadNotice = "Mengunduh $fileName"
+            } catch (_: Exception) {
+                pendingDownloadNotice = "Gagal memulai unduhan $fileName"
+            }
         }
     }
 

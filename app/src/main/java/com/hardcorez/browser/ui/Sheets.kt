@@ -1,29 +1,54 @@
 package com.hardcorez.browser.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CodeOff
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DesktopWindows
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FindInPage
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Https
+import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -40,20 +65,98 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.hardcorez.browser.browser.AddressBarPosition
+import com.hardcorez.browser.browser.BookmarkItem
+import com.hardcorez.browser.browser.BrowserDataCodec
+import com.hardcorez.browser.browser.BrowserSettings
 import com.hardcorez.browser.browser.BrowserTab
+import com.hardcorez.browser.browser.DownloadItem
+import com.hardcorez.browser.browser.HistoryItem
+import com.hardcorez.browser.browser.SearchEngine
+import com.hardcorez.browser.browser.ThemePreference
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import com.hardcorez.browser.engine.PrivacyMode
 import com.hardcorez.browser.engine.UBlockStatus
 import com.hardcorez.browser.engine.UrlSanitizer
+import com.hardcorez.browser.ui.theme.HardcorezMotion
+import com.hardcorez.browser.ui.theme.HardcorezRadii
+import com.hardcorez.browser.ui.theme.LocalHardcorezExtraColors
+
+private val SheetScrimColor = Color(0xBF050508)
+
+@Composable
+internal fun StatusDot(
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .size(6.dp)
+            .clip(CircleShape)
+            .background(color),
+    )
+}
+
+@Composable
+private fun SheetDragHandle() {
+    val extraColors = LocalHardcorezExtraColors.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(36.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(extraColors.controlBorder.copy(alpha = 0.45f)),
+        )
+    }
+}
+
+@Composable
+private fun hardcorezSwitchColors(): SwitchColors {
+    val extraColors = LocalHardcorezExtraColors.current
+    return SwitchDefaults.colors(
+        checkedThumbColor = extraColors.onBrandAccent,
+        checkedTrackColor = extraColors.brandAccent,
+        checkedBorderColor = extraColors.brandAccent,
+        uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        uncheckedTrackColor = MaterialTheme.colorScheme.surface,
+        uncheckedBorderColor = extraColors.controlBorder,
+        disabledCheckedThumbColor = extraColors.onBrandAccent.copy(alpha = 0.7f),
+        disabledCheckedTrackColor = extraColors.brandAccent.copy(alpha = 0.55f),
+        disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+        disabledUncheckedTrackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,40 +172,99 @@ fun ShieldSheet(
     onToggleDesktopMode: () -> Unit,
     onToggleJavascript: () -> Unit,
     onRetryUBlock: () -> Unit,
+    onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val extraColors = LocalHardcorezExtraColors.current
+    val modeDotColor by animateColorAsState(
+        targetValue = if (activeMode == PrivacyMode.HARDCORE) {
+            extraColors.shieldHardcore
+        } else {
+            extraColors.shieldVerified
+        },
+        animationSpec = tween(HardcorezMotion.FastMs),
+        label = "shieldModeDot",
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = HardcorezRadii.Sheet, topEnd = HardcorezRadii.Sheet),
+        scrimColor = SheetScrimColor,
+        dragHandle = { SheetDragHandle() },
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Shield,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp),
-                )
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Perisai Privasi",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.semantics { heading() },
                     )
                     Text(
-                        text = if (activeTab.url.isBlank()) "Siap melindungi sesi" else UrlSanitizer.displayHost(activeTab.url),
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = if (activeTab.url.isBlank()) {
+                            "Sesi siap dilindungi"
+                        } else {
+                            UrlSanitizer.displayHost(activeTab.url)
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(HardcorezRadii.Stamp),
+                        color = extraColors.surfaceTrough,
+                        border = BorderStroke(1.dp, extraColors.hairline),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            StatusDot(color = modeDotColor)
+                            Text(
+                                text = activeMode.title,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = "Pengaturan",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
 
@@ -112,38 +274,54 @@ fun ShieldSheet(
             )
 
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(HardcorezRadii.Container),
+                color = extraColors.surfaceTrough,
+                border = BorderStroke(1.dp, extraColors.hairline),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(horizontal = 12.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     StatCell(
-                        label = "Pelacak diblokir",
+                        label = "Pelacak",
                         value = activeTab.blockedCount.toString(),
+                        modifier = Modifier.weight(1f),
                     )
+                    StatDivider(extraColors.hairline)
                     StatCell(
-                        label = "Parameter dibuang",
+                        label = "Parameter",
                         value = activeTab.strippedParamsCount.toString(),
+                        modifier = Modifier.weight(1f),
                     )
+                    StatDivider(extraColors.hairline)
                     StatCell(
                         label = "Anti-Screenshot",
                         value = if (activeMode == PrivacyMode.HARDCORE) "Aktif" else "Mati",
+                        accentColor = if (activeMode == PrivacyMode.HARDCORE) {
+                            extraColors.shieldHardcore
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
+            val uBlockDotColor = when (uBlockStatus) {
+                UBlockStatus.ACTIVE -> extraColors.shieldVerified
+                UBlockStatus.INSTALLING -> extraColors.warning
+                UBlockStatus.FAILED -> MaterialTheme.colorScheme.error
+            }
             Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(HardcorezRadii.Control),
+                color = extraColors.surfaceTrough,
+                border = BorderStroke(1.dp, extraColors.hairline),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clickable(enabled = uBlockStatus == UBlockStatus.FAILED) { onRetryUBlock() },
             ) {
                 Row(
@@ -151,63 +329,77 @@ fun ShieldSheet(
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.VerifiedUser,
-                        contentDescription = null,
-                        tint = when (uBlockStatus) {
-                            UBlockStatus.ACTIVE -> MaterialTheme.colorScheme.primary
-                            UBlockStatus.INSTALLING -> MaterialTheme.colorScheme.onSurfaceVariant
-                            UBlockStatus.FAILED -> MaterialTheme.colorScheme.error
-                        },
-                        modifier = Modifier.size(20.dp),
-                    )
+                    StatusDot(color = uBlockDotColor)
                     Text(
                         text = when (uBlockStatus) {
-                            UBlockStatus.ACTIVE -> "uBlock Origin • Aktif di mode Seimbang & Ekstrem"
-                            UBlockStatus.INSTALLING -> "uBlock Origin • Mengunduh & memasang..."
-                            UBlockStatus.FAILED -> "uBlock Origin • Gagal memasang (ketuk untuk coba lagi)"
+                            UBlockStatus.ACTIVE -> "uBlock Origin · Aktif di kedua mode"
+                            UBlockStatus.INSTALLING -> "uBlock Origin · Memasang filter..."
+                            UBlockStatus.FAILED -> "uBlock Origin · Gagal pasang, ketuk coba lagi"
                         },
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
 
-            ShieldSwitchRow(
-                icon = Icons.Outlined.Https,
-                title = "HTTPS-Only Mode",
-                subtitle = "Paksa koneksi terenkripsi & peringatkan HTTP",
-                checked = httpsOnlyEnabled,
-                onCheckedChange = { onToggleHttpsOnly() },
-            )
-            ShieldSwitchRow(
-                icon = Icons.Outlined.Block,
-                title = "Blokir Pop-up",
-                subtitle = if (activeMode == PrivacyMode.HARDCORE) {
-                    "Selalu aktif di Mode Ekstrem"
-                } else {
-                    "Cegah tab iklan/pop-under otomatis"
-                },
-                checked = activeMode == PrivacyMode.HARDCORE || blockPopupsEnabled,
-                enabled = activeMode != PrivacyMode.HARDCORE,
-                onCheckedChange = { onToggleBlockPopups() },
-            )
-            ShieldSwitchRow(
-                icon = Icons.Outlined.DesktopWindows,
-                title = "Situs Desktop",
-                subtitle = "Minta tampilan versi desktop untuk tab ini",
-                checked = activeTab.desktopMode,
-                onCheckedChange = { onToggleDesktopMode() },
-            )
-            ShieldSwitchRow(
-                icon = Icons.Outlined.CodeOff,
-                title = "Izinkan JavaScript",
-                subtitle = "Matikan di situs mencurigakan untuk keamanan ekstra",
-                checked = activeTab.javascriptEnabled,
-                onCheckedChange = { onToggleJavascript() },
-            )
+            Surface(
+                shape = RoundedCornerShape(HardcorezRadii.Container),
+                color = extraColors.surfaceTrough,
+                border = BorderStroke(1.dp, extraColors.hairline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ShieldSwitchRow(
+                        icon = Icons.Outlined.Https,
+                        title = "HTTPS-Only Mode",
+                        subtitle = "Paksa koneksi terenkripsi & peringatkan HTTP",
+                        checked = httpsOnlyEnabled,
+                        onCheckedChange = { onToggleHttpsOnly() },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = extraColors.hairline,
+                    )
+                    ShieldSwitchRow(
+                        icon = Icons.Outlined.Block,
+                        title = "Blokir Pop-up",
+                        subtitle = if (activeMode == PrivacyMode.HARDCORE) {
+                            "Terkunci aktif di Mode Ekstrem"
+                        } else {
+                            "Cegah tab iklan/pop-under otomatis"
+                        },
+                        checked = activeMode == PrivacyMode.HARDCORE || blockPopupsEnabled,
+                        enabled = activeMode != PrivacyMode.HARDCORE,
+                        onCheckedChange = { onToggleBlockPopups() },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = extraColors.hairline,
+                    )
+                    ShieldSwitchRow(
+                        icon = Icons.Outlined.DesktopWindows,
+                        title = "Situs Desktop",
+                        subtitle = "Minta tampilan versi desktop untuk tab ini",
+                        checked = activeTab.desktopMode,
+                        onCheckedChange = { onToggleDesktopMode() },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = extraColors.hairline,
+                    )
+                    ShieldSwitchRow(
+                        icon = Icons.Outlined.CodeOff,
+                        title = "Izinkan JavaScript",
+                        subtitle = "Matikan di situs mencurigakan untuk keamanan ekstra",
+                        checked = activeTab.javascriptEnabled,
+                        onCheckedChange = { onToggleJavascript() },
+                    )
+                }
+            }
         }
     }
 }
@@ -223,27 +415,52 @@ fun TabsSheet(
     onBurnAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val extraColors = LocalHardcorezExtraColors.current
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = HardcorezRadii.Sheet, topEnd = HardcorezRadii.Sheet),
+        scrimColor = SheetScrimColor,
+        dragHandle = { SheetDragHandle() },
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Tab Terbuka (${tabs.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() },
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "Tab Terbuka",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Text(
+                        text = tabs.size.toString(),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
                 FilledTonalButton(
                     onClick = onBurnAll,
+                    shape = RoundedCornerShape(HardcorezRadii.Nested),
+                    modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.filledTonalButtonColors(
                         containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
                         contentColor = MaterialTheme.colorScheme.error,
@@ -262,20 +479,34 @@ fun TabsSheet(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height((tabs.size.coerceAtMost(5) * 68 + 8).dp),
+                    .heightIn(max = 360.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(tabs, key = { it.id }) { tab ->
                     val isSelected = tab.id == activeTabId
+                    val isHardcore = tab.mode == PrivacyMode.HARDCORE
+                    val cardBorder = when {
+                        isSelected && isHardcore -> extraColors.brandAccent
+                        isSelected -> MaterialTheme.colorScheme.outline
+                        else -> extraColors.hairline
+                    }
+                    val dotColor = if (isHardcore) {
+                        extraColors.shieldHardcore
+                    } else {
+                        extraColors.shieldVerified
+                    }
+
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(HardcorezRadii.Control),
                         color = if (isSelected) {
-                            MaterialTheme.colorScheme.primaryContainer
+                            MaterialTheme.colorScheme.surface
                         } else {
-                            MaterialTheme.colorScheme.surfaceVariant
+                            extraColors.surfaceTrough
                         },
+                        border = BorderStroke(1.dp, cardBorder),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 60.dp)
                             .clickable {
                                 onSelectTab(tab.id)
                                 onDismiss()
@@ -287,40 +518,58 @@ fun TabsSheet(
                                 .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            StatusDot(color = dotColor)
+                            Spacer(Modifier.width(10.dp))
                             Icon(
-                                imageVector = if (tab.mode == PrivacyMode.HARDCORE) {
+                                imageVector = if (isHardcore) {
                                     Icons.Outlined.VisibilityOff
                                 } else {
                                     Icons.Outlined.Shield
                                 },
                                 contentDescription = tab.mode.title,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp),
+                                tint = if (isSelected && isHardcore) {
+                                    extraColors.brandAccent
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .alpha(if (tab.isHibernated) 0.55f else 1f),
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = tab.title,
                                     style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                val hostText = if (tab.url.isBlank()) {
+                                    "Halaman Awal"
+                                } else {
+                                    UrlSanitizer.displayHost(tab.url)
+                                }
                                 Text(
-                                    text = "${tab.mode.title} • " + if (tab.url.isBlank()) {
-                                        "Halaman Awal"
-                                    } else {
-                                        UrlSanitizer.displayHost(tab.url)
+                                    text = buildString {
+                                        append(tab.mode.title).append(" · ").append(hostText)
+                                        if (tab.isHibernated) append(" · Hemat RAM")
                                     },
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            IconButton(onClick = { onCloseTab(tab.id) }) {
+                            IconButton(
+                                onClick = { onCloseTab(tab.id) },
+                                modifier = Modifier.size(48.dp),
+                            ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
                                     contentDescription = "Tutup tab ${tab.title}",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
@@ -337,11 +586,17 @@ fun TabsSheet(
                         onNewTab(PrivacyMode.BALANCED)
                         onDismiss()
                     },
+                    shape = RoundedCornerShape(HardcorezRadii.Nested),
+                    border = BorderStroke(1.dp, extraColors.controlBorder),
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = Icons.Outlined.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text("Seimbang")
                 }
@@ -350,11 +605,20 @@ fun TabsSheet(
                         onNewTab(PrivacyMode.HARDCORE)
                         onDismiss()
                     },
+                    shape = RoundedCornerShape(HardcorezRadii.Nested),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = extraColors.brandAccent,
+                        contentColor = extraColors.onBrandAccent,
+                    ),
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
                 ) {
-                    Icon(Icons.Outlined.VisibilityOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(
+                        imageVector = Icons.Outlined.VisibilityOff,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text("Ekstrem")
                 }
@@ -369,15 +633,32 @@ fun ModeSegmentedSelector(
     onSelectMode: (PrivacyMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
+    val extraColors = LocalHardcorezExtraColors.current
+    SingleChoiceSegmentedButtonRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+    ) {
         PrivacyMode.entries.forEachIndexed { index, mode ->
+            val isSelected = selectedMode == mode
             SegmentedButton(
                 shape = SegmentedButtonDefaults.itemShape(
                     index = index,
                     count = PrivacyMode.entries.size,
+                    baseShape = RoundedCornerShape(HardcorezRadii.Nested),
                 ),
-                selected = selectedMode == mode,
+                selected = isSelected,
                 onClick = { onSelectMode(mode) },
+                border = SegmentedButtonDefaults.borderStroke(
+                    color = extraColors.hairline,
+                    width = 1.dp,
+                ),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                    inactiveContainerColor = extraColors.surfaceTrough,
+                    inactiveContentColor = MaterialTheme.colorScheme.onSurface,
+                ),
                 icon = {
                     Icon(
                         imageVector = if (mode == PrivacyMode.HARDCORE) {
@@ -390,27 +671,55 @@ fun ModeSegmentedSelector(
                     )
                 },
             ) {
-                Text(mode.title)
+                Text(
+                    text = mode.title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
 }
 
 @Composable
+private fun StatDivider(color: Color) {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(32.dp)
+            .background(color),
+    )
+}
+
+@Composable
 private fun StatCell(
     label: String,
     value: String,
+    modifier: Modifier = Modifier,
+    accentColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
-    Column(horizontalAlignment = Alignment.Start) {
+    Column(
+        modifier = modifier.padding(horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = 20.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.SemiBold,
+                fontFeatureSettings = "tnum",
+            ),
+            color = accentColor,
+            maxLines = 1,
         )
+        Spacer(Modifier.height(2.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -427,8 +736,10 @@ private fun ShieldSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clickable(enabled = enabled) { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp),
+            .alpha(if (enabled) 1f else 0.55f)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -436,20 +747,1092 @@ private fun ShieldSwitchRow(
             imageVector = icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(20.dp),
         )
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.labelLarge)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Switch(
             checked = checked,
             enabled = enabled,
+            colors = hardcorezSwitchColors(),
             onCheckedChange = onCheckedChange,
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsSheet(
+    settings: BrowserSettings,
+    onUpdateSettings: ((BrowserSettings) -> BrowserSettings) -> Unit,
+    onResetDefaults: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val extraColors = LocalHardcorezExtraColors.current
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = HardcorezRadii.Sheet, topEnd = HardcorezRadii.Sheet),
+        scrimColor = SheetScrimColor,
+        dragHandle = { SheetDragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Pengaturan",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(
+                    text = "Tersimpan otomatis di perangkat",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            SettingsSectionLabel("Tampilan")
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Tema",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                OptionSegmentedSelector(
+                    options = ThemePreference.entries,
+                    selected = settings.theme,
+                    labelFor = { it.label },
+                    onSelect = { choice -> onUpdateSettings { it.copy(theme = choice) } },
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Posisi Bilah Alamat",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                OptionSegmentedSelector(
+                    options = AddressBarPosition.entries,
+                    selected = settings.addressBarPosition,
+                    labelFor = { it.label },
+                    onSelect = { choice -> onUpdateSettings { it.copy(addressBarPosition = choice) } },
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(HardcorezRadii.Container),
+                color = extraColors.surfaceTrough,
+                border = BorderStroke(1.dp, extraColors.hairline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                ShieldSwitchRow(
+                    icon = Icons.Outlined.GridView,
+                    title = "Tampilkan Akses Cepat",
+                    subtitle = "Tampilkan grid situs cepat di Halaman Awal",
+                    checked = settings.showQuickBookmarks,
+                    onCheckedChange = { checked ->
+                        onUpdateSettings { it.copy(showQuickBookmarks = checked) }
+                    },
+                )
+            }
+
+            HorizontalDivider(color = extraColors.hairline)
+
+            SettingsSectionLabel("Pencarian & Bawaan")
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Mesin Pencari",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Surface(
+                    shape = RoundedCornerShape(HardcorezRadii.Container),
+                    color = extraColors.surfaceTrough,
+                    border = BorderStroke(1.dp, extraColors.hairline),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SearchEngine.entries.forEachIndexed { index, engine ->
+                            val isSelected = settings.searchEngine == engine
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp)
+                                    .clickable {
+                                        onUpdateSettings { it.copy(searchEngine = engine) }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    StatusDot(
+                                        color = if (isSelected) {
+                                            extraColors.brandAccent
+                                        } else {
+                                            extraColors.hairline
+                                        },
+                                    )
+                                    Text(
+                                        text = engine.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = "Dipilih",
+                                        tint = extraColors.brandAccent,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            if (index < SearchEngine.entries.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    color = extraColors.hairline,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Mode Saat Dibuka",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                ModeSegmentedSelector(
+                    selectedMode = settings.defaultMode,
+                    onSelectMode = { mode ->
+                        onUpdateSettings { it.copy(defaultMode = mode) }
+                    },
+                )
+            }
+
+            HorizontalDivider(color = extraColors.hairline)
+
+            SettingsSectionLabel("Privasi & Keamanan")
+
+            Surface(
+                shape = RoundedCornerShape(HardcorezRadii.Container),
+                color = extraColors.surfaceTrough,
+                border = BorderStroke(1.dp, extraColors.hairline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ShieldSwitchRow(
+                        icon = Icons.Outlined.Https,
+                        title = "HTTPS-Only Mode",
+                        subtitle = "Paksa koneksi terenkripsi & peringatkan HTTP",
+                        checked = settings.httpsOnly,
+                        onCheckedChange = { checked ->
+                            onUpdateSettings { it.copy(httpsOnly = checked) }
+                        },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = extraColors.hairline,
+                    )
+                    ShieldSwitchRow(
+                        icon = Icons.Outlined.Block,
+                        title = "Blokir Pop-up",
+                        subtitle = "Cegah tab iklan atau pop-under otomatis",
+                        checked = settings.blockPopups,
+                        onCheckedChange = { checked ->
+                            onUpdateSettings { it.copy(blockPopups = checked) }
+                        },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = extraColors.hairline,
+                    )
+                    ShieldSwitchRow(
+                        icon = Icons.Outlined.LinkOff,
+                        title = "Hapus Parameter Pelacak URL",
+                        subtitle = "Buang utm_, fbclid, gclid dari tautan",
+                        checked = settings.stripTrackingParams,
+                        onCheckedChange = { checked ->
+                            onUpdateSettings { it.copy(stripTrackingParams = checked) }
+                        },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = extraColors.hairline,
+                    )
+                    ShieldSwitchRow(
+                        icon = Icons.Outlined.History,
+                        title = "Simpan Riwayat",
+                        subtitle = "Catat kunjungan di Mode Seimbang; selalu mati di Ekstrem",
+                        checked = settings.saveHistory,
+                        onCheckedChange = { checked ->
+                            onUpdateSettings { it.copy(saveHistory = checked) }
+                        },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = extraColors.hairline,
+                    )
+                    ShieldSwitchRow(
+                        icon = Icons.Outlined.LocalFireDepartment,
+                        title = "Konfirmasi Sebelum Bakar",
+                        subtitle = "Tampilkan dialog konfirmasi saat mengetuk ikon api",
+                        checked = settings.confirmBeforeBurn,
+                        onCheckedChange = { checked ->
+                            onUpdateSettings { it.copy(confirmBeforeBurn = checked) }
+                        },
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(
+                    onClick = onResetDefaults,
+                    shape = RoundedCornerShape(HardcorezRadii.Nested),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = "Reset ke Bawaan",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSectionLabel(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
+@Composable
+private fun <T> OptionSegmentedSelector(
+    options: List<T>,
+    selected: T,
+    labelFor: (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    val extraColors = LocalHardcorezExtraColors.current
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+    ) {
+        options.forEachIndexed { index, option ->
+            SegmentedButton(
+                shape = SegmentedButtonDefaults.itemShape(
+                    index = index,
+                    count = options.size,
+                    baseShape = RoundedCornerShape(HardcorezRadii.Nested),
+                ),
+                selected = selected == option,
+                onClick = { onSelect(option) },
+                border = SegmentedButtonDefaults.borderStroke(
+                    color = extraColors.hairline,
+                    width = 1.dp,
+                ),
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = MaterialTheme.colorScheme.primary,
+                    activeContentColor = MaterialTheme.colorScheme.onPrimary,
+                    inactiveContainerColor = extraColors.surfaceTrough,
+                    inactiveContentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            ) {
+                Text(
+                    text = labelFor(option),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BrowserMenuSheet(
+    activeMode: PrivacyMode,
+    pageTitle: String,
+    pageUrl: String,
+    hasActivePage: Boolean,
+    isBookmarked: Boolean,
+    desktopMode: Boolean,
+    bookmarkCount: Int,
+    historyCount: Int,
+    downloadCount: Int,
+    onToggleBookmark: () -> Unit,
+    onCopyUrl: () -> Unit,
+    onShareUrl: () -> Unit,
+    onFindInPage: () -> Unit,
+    onOpenLibrary: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onToggleDesktopMode: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val extraColors = LocalHardcorezExtraColors.current
+    val modeDotColor = if (activeMode == PrivacyMode.HARDCORE) {
+        extraColors.shieldHardcore
+    } else {
+        extraColors.shieldVerified
+    }
+    val contextLabel = if (hasActivePage) {
+        pageTitle.trim().ifEmpty { UrlSanitizer.displayHost(pageUrl) }
+    } else {
+        "HardcorezBrowser · Halaman Awal"
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = HardcorezRadii.Sheet, topEnd = HardcorezRadii.Sheet),
+        scrimColor = SheetScrimColor,
+        dragHandle = { SheetDragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StatusDot(color = modeDotColor)
+                Text(
+                    text = contextLabel,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MenuQuickTile(
+                    icon = if (isBookmarked) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+                    label = if (isBookmarked) "Tersimpan" else "Bookmark",
+                    enabled = hasActivePage,
+                    iconTint = if (isBookmarked && hasActivePage) {
+                        extraColors.brandAccent
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    onClick = {
+                        onToggleBookmark()
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                MenuQuickTile(
+                    icon = Icons.Outlined.ContentCopy,
+                    label = "Salin",
+                    enabled = hasActivePage,
+                    onClick = {
+                        onCopyUrl()
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                MenuQuickTile(
+                    icon = Icons.Outlined.Share,
+                    label = "Bagikan",
+                    enabled = hasActivePage,
+                    onClick = {
+                        onShareUrl()
+                        onDismiss()
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                MenuQuickTile(
+                    icon = Icons.Outlined.FindInPage,
+                    label = "Cari",
+                    enabled = hasActivePage,
+                    onClick = {
+                        onDismiss()
+                        onFindInPage()
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Surface(
+                shape = RoundedCornerShape(HardcorezRadii.Container),
+                color = extraColors.surfaceTrough,
+                border = BorderStroke(1.dp, extraColors.hairline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    MenuActionRow(
+                        icon = Icons.Outlined.Bookmarks,
+                        title = "Bookmark & Riwayat",
+                        trailing = "${bookmarkCount + historyCount}",
+                        onClick = {
+                            onDismiss()
+                            onOpenLibrary()
+                        },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = extraColors.hairline,
+                    )
+                    MenuActionRow(
+                        icon = Icons.Outlined.Download,
+                        title = "Unduhan",
+                        trailing = if (downloadCount > 0) downloadCount.toString() else null,
+                        onClick = {
+                            onDismiss()
+                            onOpenDownloads()
+                        },
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = extraColors.hairline,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .clickable(enabled = hasActivePage) {
+                                onToggleDesktopMode()
+                                onDismiss()
+                            }
+                            .alpha(if (hasActivePage) 1f else 0.48f)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DesktopWindows,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = "Situs Desktop",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Switch(
+                            checked = desktopMode,
+                            enabled = hasActivePage,
+                            colors = hardcorezSwitchColors(),
+                            onCheckedChange = {
+                                onToggleDesktopMode()
+                                onDismiss()
+                            },
+                        )
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = extraColors.hairline,
+                    )
+                    MenuActionRow(
+                        icon = Icons.Outlined.Settings,
+                        title = "Pengaturan",
+                        trailing = null,
+                        onClick = {
+                            onDismiss()
+                            onOpenSettings()
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuQuickTile(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    iconTint: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    val extraColors = LocalHardcorezExtraColors.current
+    Surface(
+        shape = RoundedCornerShape(HardcorezRadii.Control),
+        color = extraColors.surfaceTrough,
+        border = BorderStroke(1.dp, extraColors.hairline),
+        modifier = modifier
+            .heightIn(min = 66.dp)
+            .clickable(enabled = enabled, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.45f),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MenuActionRow(
+    icon: ImageVector,
+    title: String,
+    trailing: String?,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 54.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+        )
+        if (trailing != null) {
+            Text(
+                text = trailing,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LibrarySheet(
+    initialTab: Int,
+    bookmarks: List<BookmarkItem>,
+    history: List<HistoryItem>,
+    activePageUrl: String,
+    activePageBookmarked: Boolean,
+    onBookmarkCurrentPage: () -> Unit,
+    onOpenUrl: (String) -> Unit,
+    onOpenInNewTab: (String) -> Unit,
+    onRemoveBookmark: (String) -> Unit,
+    onRemoveHistory: (String) -> Unit,
+    onClearHistory: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val extraColors = LocalHardcorezExtraColors.current
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
+    val searchState = rememberTextFieldState()
+    val query = searchState.text.toString().trim().lowercase()
+
+    val filteredBookmarks = if (query.isEmpty()) {
+        bookmarks
+    } else {
+        bookmarks.filter { it.title.lowercase().contains(query) || it.url.lowercase().contains(query) }
+    }
+    val filteredHistory = if (query.isEmpty()) {
+        history
+    } else {
+        history.filter { it.title.lowercase().contains(query) || it.url.lowercase().contains(query) }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = HardcorezRadii.Sheet, topEnd = HardcorezRadii.Sheet),
+        scrimColor = SheetScrimColor,
+        dragHandle = { SheetDragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Pustaka",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (selectedTab == 1 && history.isNotEmpty()) {
+                    TextButton(
+                        onClick = onClearHistory,
+                        shape = RoundedCornerShape(HardcorezRadii.Nested),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = "Hapus Semua",
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                } else if (selectedTab == 0 && activePageUrl.isNotBlank() && !activePageBookmarked) {
+                    TextButton(
+                        onClick = onBookmarkCurrentPage,
+                        shape = RoundedCornerShape(HardcorezRadii.Nested),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.BookmarkBorder,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Simpan Halaman")
+                    }
+                }
+            }
+
+            OptionSegmentedSelector(
+                options = listOf(0, 1),
+                selected = selectedTab,
+                labelFor = { tabIdx ->
+                    if (tabIdx == 0) "Bookmark (${bookmarks.size})" else "Riwayat (${history.size})"
+                },
+                onSelect = { selectedTab = it },
+            )
+
+            Surface(
+                shape = RoundedCornerShape(HardcorezRadii.Control),
+                color = extraColors.surfaceTrough,
+                border = BorderStroke(1.dp, extraColors.hairline),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (searchState.text.isEmpty()) {
+                            Text(
+                                text = "Cari bookmark atau riwayat",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        BasicTextField(
+                            state = searchState,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (searchState.text.isNotEmpty()) {
+                        IconButton(
+                            onClick = { searchState.edit { replace(0, length, "") } },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Hapus filter",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (selectedTab == 0) {
+                if (filteredBookmarks.isEmpty()) {
+                    LibraryEmptyState(
+                        message = if (bookmarks.isEmpty()) {
+                            "Belum ada bookmark tersimpan."
+                        } else {
+                            "Tidak ada bookmark yang cocok."
+                        },
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(filteredBookmarks, key = { it.id }) { item ->
+                            LibraryRow(
+                                badge = BrowserDataCodec.badgeFor(item.title, item.url),
+                                title = item.title,
+                                subtitle = UrlSanitizer.displayHost(item.url),
+                                onClick = {
+                                    onOpenUrl(item.url)
+                                    onDismiss()
+                                },
+                                onOpenNewTab = {
+                                    onOpenInNewTab(item.url)
+                                    onDismiss()
+                                },
+                                onDelete = { onRemoveBookmark(item.id) },
+                            )
+                        }
+                    }
+                }
+            } else {
+                if (filteredHistory.isEmpty()) {
+                    LibraryEmptyState(
+                        message = if (history.isEmpty()) {
+                            "Belum ada riwayat. Mode Ekstrem tidak pernah mencatat kunjungan."
+                        } else {
+                            "Tidak ada riwayat yang cocok."
+                        },
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(filteredHistory, key = { it.id }) { item ->
+                            LibraryRow(
+                                badge = BrowserDataCodec.badgeFor(item.title, item.url),
+                                title = item.title,
+                                subtitle = "${UrlSanitizer.displayHost(item.url)} · ${formatShortTime(item.visitedAt)}",
+                                onClick = {
+                                    onOpenUrl(item.url)
+                                    onDismiss()
+                                },
+                                onOpenNewTab = {
+                                    onOpenInNewTab(item.url)
+                                    onDismiss()
+                                },
+                                onDelete = { onRemoveHistory(item.id) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryRow(
+    badge: String,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    onOpenNewTab: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val extraColors = LocalHardcorezExtraColors.current
+    Surface(
+        shape = RoundedCornerShape(HardcorezRadii.Control),
+        color = extraColors.surfaceTrough,
+        border = BorderStroke(1.dp, extraColors.hairline),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.size(34.dp),
+            ) {
+                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(
+                onClick = onOpenNewTab,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = "Buka di tab baru",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = "Hapus $title",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryEmptyState(message: String) {
+    val extraColors = LocalHardcorezExtraColors.current
+    Surface(
+        shape = RoundedCornerShape(HardcorezRadii.Container),
+        color = extraColors.surfaceTrough,
+        border = BorderStroke(1.dp, extraColors.hairline),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(20.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DownloadsSheet(
+    downloads: List<DownloadItem>,
+    onOpenSystemDownloads: () -> Unit,
+    onClearList: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val extraColors = LocalHardcorezExtraColors.current
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = HardcorezRadii.Sheet, topEnd = HardcorezRadii.Sheet),
+        scrimColor = SheetScrimColor,
+        dragHandle = { SheetDragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Unduhan (${downloads.size})",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (downloads.isNotEmpty()) {
+                    TextButton(
+                        onClick = onClearList,
+                        shape = RoundedCornerShape(HardcorezRadii.Nested),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = "Bersihkan",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            if (downloads.isEmpty()) {
+                LibraryEmptyState(
+                    message = "Belum ada unduhan dari browser ini.",
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(downloads, key = { it.id }) { item ->
+                        Surface(
+                            shape = RoundedCornerShape(HardcorezRadii.Control),
+                            color = extraColors.surfaceTrough,
+                            border = BorderStroke(1.dp, extraColors.hairline),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Download,
+                                    contentDescription = null,
+                                    tint = extraColors.shieldVerified,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.fileName,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${UrlSanitizer.displayHost(item.url)} · ${formatShortTime(item.timestamp)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    onDismiss()
+                    onOpenSystemDownloads()
+                },
+                shape = RoundedCornerShape(HardcorezRadii.Nested),
+                border = BorderStroke(1.dp, extraColors.controlBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Buka Folder Unduhan Android")
+            }
+        }
+    }
+}
+
+private fun formatShortTime(epochMillis: Long): String {
+    if (epochMillis <= 0L) return ""
+    val fmt = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault())
+    return fmt.format(Date(epochMillis))
 }

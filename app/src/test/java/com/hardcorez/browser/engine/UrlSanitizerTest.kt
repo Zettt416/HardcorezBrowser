@@ -38,4 +38,22 @@ class UrlSanitizerTest {
         assertEquals("wikipedia.org", UrlSanitizer.displayHost("https://www.wikipedia.org/wiki/Android"))
         assertEquals("duckduckgo.com", UrlSanitizer.displayHost("https://duckduckgo.com/?q=test"))
     }
+
+    @Test
+    fun resolveInput_usesCustomSearchBaseUrl() {
+        val result = UrlSanitizer.resolveInput(
+            raw = "privacy browser",
+            searchBaseUrl = "https://search.brave.com/search?q=",
+        )
+        assertEquals("https://search.brave.com/search?q=privacy+browser", result.url)
+        assertEquals(0, result.strippedParamsCount)
+    }
+
+    @Test
+    fun resolveInput_keepsTrackingParamsWhenStripDisabled() {
+        val raw = "https://example.com/watch?v=abc&utm_source=ig&fbclid=xyz"
+        val result = UrlSanitizer.resolveInput(raw = raw, stripTracking = false)
+        assertEquals(raw, result.url)
+        assertEquals(0, result.strippedParamsCount)
+    }
 }

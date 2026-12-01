@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.hardcorez.browser.browser.ThemePreference
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoResult
@@ -147,6 +148,18 @@ object GeckoEngine {
                 null
             }
         )
+    }
+
+    fun applyPreferredColorScheme(
+        runtime: GeckoRuntime,
+        theme: ThemePreference,
+    ) {
+        val scheme = when (theme) {
+            ThemePreference.SYSTEM -> GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM
+            ThemePreference.DARK -> GeckoRuntimeSettings.COLOR_SCHEME_DARK
+            ThemePreference.LIGHT -> GeckoRuntimeSettings.COLOR_SCHEME_LIGHT
+        }
+        runtime.settings.setPreferredColorScheme(scheme)
     }
 
     fun applyMode(

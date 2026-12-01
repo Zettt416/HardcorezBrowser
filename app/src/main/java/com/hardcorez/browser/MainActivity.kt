@@ -6,11 +6,15 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.hardcorez.browser.browser.BrowserController
+import com.hardcorez.browser.browser.BrowserDataStore
+import com.hardcorez.browser.browser.BrowserSettingsStore
+import com.hardcorez.browser.browser.ThemePreference
 import com.hardcorez.browser.engine.GeckoEngine
 import com.hardcorez.browser.engine.PrivacyMode
 import com.hardcorez.browser.ui.BrowserScreen
@@ -27,11 +31,20 @@ class MainActivity : ComponentActivity() {
         controller = BrowserController(
             runtime = runtime,
             initialUrl = extractViewUrl(intent),
+            appContext = applicationContext,
+            settingsStore = BrowserSettingsStore(applicationContext),
+            dataStore = BrowserDataStore(applicationContext),
         )
 
         setContent {
             val mode = controller.activeMode
             val fullScreen = controller.isFullScreen
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = when (controller.settings.theme) {
+                ThemePreference.SYSTEM -> systemDark
+                ThemePreference.DARK -> true
+                ThemePreference.LIGHT -> false
+            }
 
             LaunchedEffect(mode) {
                 if (mode == PrivacyMode.HARDCORE) {
@@ -52,7 +65,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            HardcorezTheme(mode = mode) {
+            HardcorezTheme(mode = mode, darkTheme = darkTheme) {
                 BrowserScreen(controller = controller)
             }
         }
@@ -62,6 +75,13 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         extractViewUrl(intent)?.let { url ->
             controller.openTab(mode = controller.activeMode, initialUrl = url, select = true)
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (::controller.isInitialized) {
+            controller.onTrimMemory(level)
         }
     }
 
