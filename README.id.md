@@ -3,6 +3,13 @@
   <h1>HardcorezBrowser</h1>
   <p>Browser Android berbasis privasi dan keamanan yang ditenagai Mozilla GeckoView serta uBlock Origin bawaan, dirancang dengan sistem visual Hardcorez Obsidian &amp; Crimson Press.</p>
   <p><a href="README.md">English</a> · <strong>Bahasa Indonesia</strong> · <a href="GUIDE.id.md">Panduan Pengguna</a></p>
+  <p>
+    <img src="https://img.shields.io/badge/Versi-v0.6.0-10B981?style=for-the-badge" alt="Versi v0.6.0" />
+    <img src="https://img.shields.io/badge/Android-8.0%2B_(API_26)-3DDC84?style=for-the-badge&logo=android&logoColor=black" alt="Android 8.0+" />
+    <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
+    <img src="https://img.shields.io/badge/GeckoView-161-FF7139?style=for-the-badge&logo=mozilla&logoColor=white" alt="GeckoView" />
+    <img src="https://img.shields.io/badge/Lisensi-All_Rights_Reserved-14141B?style=for-the-badge" alt="All Rights Reserved" />
+  </p>
 </div>
 
 ---
@@ -48,9 +55,11 @@
 - Android SDK dengan platform `android-37.0`
 - File `local.properties` yang mengarah ke lokasi Android SDK (`sdk.dir=...`)
 
-### Jalankan Unit Test, Build APK Release & Lint
+### Clone, Unit Test, Build APK Release & Lint
 
 ```powershell
+git clone https://github.com/Zettt416/HardcorezBrowser.git
+Set-Location HardcorezBrowser
 .\gradlew.bat testDebugUnitTest assembleRelease lintDebug
 ```
 
@@ -74,6 +83,29 @@ $env:RELEASE_KEY_PASSWORD = "..."
 ```powershell
 adb install -r app\build\outputs\apk\release\app-arm64-v8a-release.apk
 ```
+
+## Unduh / APK / Rilis
+
+- **Rilis GitHub:** Belum ada rilis GitHub yang dipublikasikan.
+- **OS Minimal:** Android 8.0+ (API 26), arsitektur `arm64-v8a`.
+- **Catatan instalasi:** Jika memasang APK hasil build lokal secara *sideload*, aktifkan izin **Instal aplikasi tidak dikenal** (*unknown sources*) di pengaturan Android atau pasang via ADB.
+
+## Struktur Proyek
+
+```text
+app/src/main/java/com/hardcorez/browser/
+├── MainActivity.kt               # Host tunggal Jetpack Compose
+├── browser/                      # BrowserController, BrowserDataStore, BrowserSettings, TabMemoryPolicy
+├── engine/                       # GeckoEngine, PrivacyMode, UrlSanitizer
+└── ui/                           # BrowserScreen, Sheets, AppStrings, Theme
+app/src/test/                     # Unit test (DataStore, TabMemoryPolicy, UrlSanitizer, AppStrings)
+assets/logo/                      # Ikon aplikasi & aset visual
+```
+
+## Versioning
+
+Menggunakan Semantic Versioning (`vMAJOR.MINOR.PATCH`):
+- Versi aktif di `app/build.gradle.kts`: **`v0.6.0`** (`versionName: "0.6.0"`, `versionCode: 9`).
 
 ## Lisensi
 
