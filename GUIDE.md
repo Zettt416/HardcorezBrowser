@@ -39,13 +39,17 @@ Switch modes anytime from the **Start Page**, the **Navigation Strip** mode pill
 
 ---
 
-## 3. Privacy Shield & uBlock Origin
+## 3. Privacy Shield, DoH+ECH, Tor Mode & uBlock Origin
 
 Tap the **Shield** icon next to the address bar to open **Privacy Shield**:
 
 1. View live **Trackers Blocked** and **Params Stripped** metrics for the active tab.
 2. Check **uBlock Origin** extension status (`Active`, `Installing`, or `Retry` if initialization was interrupted).
-3. Toggle per-session/browser protections:
+3. Control **Encrypted DNS (DoH + ECH)** & **1-Tap Tor Mode (Anonymous)**:
+   - By default, daily browsing uses **DoH + ECH** (`Cloudflare 1.1.1.1`) to bypass ISP DNS blocks without slowing traffic.
+   - Toggle **Tor Mode** on to route all browser traffic and DNS (`proxyDNS: true`) through the embedded Tor daemon. Traffic is strictly **fail-closed** (paused during bootstrap or errors) to prevent leaks; WebRTC and HTTP/3 QUIC are disabled while Tor is active, local history is paused, and direct Android `DownloadManager` handoffs are blocked.
+   - Once connected, tap **New IP (New Circuit)** to rotate your Tor exit circuit (`NEWNYM`).
+4. Toggle per-session/browser protections:
    - **HTTPS-Only:** Upgrades connections to HTTPS when supported.
    - **Block Pop-ups:** Prevents unwanted pop-up windows (shows an optional **Open** snackbar if you want to allow a blocked pop-up).
    - **Desktop Site:** Requests desktop layouts on the current tab.
@@ -79,7 +83,8 @@ Open **Settings** from the Start Page gear button, Quick Menu, or Privacy Shield
 - **Language (`Indonesia` / `English`):** Changes all app menus, labels, Start Page, Privacy Shield, Settings, Library, Downloads, and the in-app Guide **immediately** without restarting the app or closing open tabs.
 - **Theme (`System` / `Dark` / `Light`):** Updates the app interface and syncs `prefers-color-scheme` with loaded web pages.
 - **Address Bar (`Bottom` / `Top`):** Place the chrome dock at the bottom for thumb reach or at the top for classic browser ergonomics.
-- **Default Search Engine (`DuckDuckGo`, `Startpage`, `Brave Search`, `Google`):** Choose where non-URL queries in the address bar are searched.
+- **Default Search Engine (`Brave Search`, `DuckDuckGo`, `Startpage`, `Google`):** Choose where non-URL queries in the address bar are searched. Defaults to **Brave Search** with **Automatic AI Answers (`&summary=1`)** toggle (no login or API key needed).
+- **Encrypted DNS (`DoH + ECH`):** Pick `Cloudflare 1.1.1.1` (default), `Quad9 9.9.9.9`, `AdGuard DNS`, or `System DNS (Off)`. Automatically hands DNS over to Tor when Tor Mode is active.
 - **Default Startup Mode (`Balanced` / `Hardcore`):** Pick which privacy mode opens when you launch HardcorezBrowser.
 - **Toggles:**
   - **Start Page Bookmarks:** Show/hide Quick Access tiles on the Start Page.
@@ -93,7 +98,7 @@ Open **Settings** from the Start Page gear button, Quick Menu, or Privacy Shield
 ## 6. One-Tap Burn & Tab RAM Management
 
 ### One-Tap Burn
-Tapping the **Flame** button (or **Burn All** in the Tabs sheet) closes all open tabs, recreates a clean Start Page, and instructs GeckoView `StorageController` to purge cookies, caches, site data, and saved browsing history while leaving your bookmarks and preferences intact.
+Tapping the **Flame** button (or **Burn All** in the Tabs sheet) atomically switches to a clean Start Page, closes all open tabs, rotates the Tor circuit (`NEWNYM`) if Tor is connected, and instructs GeckoView `StorageController` to purge cookies, caches, site data, and saved browsing history while leaving your bookmarks and preferences intact.
 
 ### Per-Tab Memory Policy (`TabMemoryPolicy`)
 - Background tabs are automatically throttled (`setActive(false)` and `PRIORITY_DEFAULT`) so they do not waste battery or CPU.

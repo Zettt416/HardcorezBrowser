@@ -4,9 +4,13 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.hardcorez.browser.browser.DohProvider
 import com.hardcorez.browser.browser.ThemePreference
+import org.json.JSONObject
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.ContentBlocking
+import org.mozilla.geckoview.ExperimentalGeckoViewApi
+import org.mozilla.geckoview.GeckoPreferenceController
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
@@ -22,6 +26,115 @@ enum class UBlockStatus {
     FAILED,
 }
 
+enum class TorProxyMode(val wireValue: String) {
+    DIRECT("direct"),
+    BLOCK("block"),
+    SOCKS("socks"),
+}
+
+data class TorProxyConfig(
+    val mode: TorProxyMode,
+    val host: String = "127.0.0.1",
+    val port: Int = 0,
+) {
+    val effectiveMode: TorProxyMode
+        get() = if (mode == TorProxyMode.SOCKS && port !in 1..65535) {
+            TorProxyMode.BLOCK
+        } else {
+            mode
+        }
+
+    val effectivePort: Int
+        get() = if (effectiveMode == TorProxyMode.SOCKS) port else 0
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("mode", effectiveMode.wireValue)
+        .put("host", host.ifBlank { "127.0.0.1" })
+        .put("port", effectivePort)
+}
+
+/**
+ * Jembatan pesan native ke WebExtension tor_proxy agar mode Tor selalu fail-closed.
+ */
+class TorProxyBridge {
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Volatile
+    private var latestConfig = TorProxyConfig(TorProxyMode.DIRECT)
+
+    @Volatile
+    private var activePort: WebExtension.Port? = null
+
+    @Volatile
+    var isReady: Boolean = false
+        private set
+
+    fun updateConfig(config: TorProxyConfig) {
+        latestConfig = config
+        val port = activePort ?: return
+        mainHandler.post {
+            runCatching { port.postMessage(config.toJson()) }
+        }
+    }
+
+    fun resetAndDetach() {
+        val direct = TorProxyConfig(TorProxyMode.DIRECT)
+        latestConfig = direct
+        val port = activePort
+        activePort = null
+        isReady = false
+        mainHandler.removeCallbacksAndMessages(null)
+        if (port != null) {
+            val sendAndDisconnect = {
+                runCatching { port.postMessage(direct.toJson()) }
+                runCatching { port.disconnect() }
+            }
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                sendAndDisconnect()
+            } else {
+                mainHandler.post { sendAndDisconnect() }
+            }
+        }
+    }
+
+    fun attach(
+        extension: WebExtension,
+        onReadyChanged: (Boolean) -> Unit,
+    ) {
+        extension.setMessageDelegate(
+            object : WebExtension.MessageDelegate {
+                override fun onConnect(port: WebExtension.Port) {
+                    activePort = port
+                    isReady = true
+                    port.setDelegate(object : WebExtension.PortDelegate {
+                        override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                            Log.d(TAG, "Tor proxy ack: $message")
+                        }
+
+                        override fun onDisconnect(port: WebExtension.Port) {
+                            if (activePort === port) {
+                                activePort = null
+                                isReady = false
+                                mainHandler.post { onReadyChanged(false) }
+                            }
+                        }
+                    })
+                    mainHandler.post {
+                        onReadyChanged(true)
+                        runCatching { port.postMessage(latestConfig.toJson()) }
+                    }
+                }
+            },
+            NATIVE_APP_NAME,
+        )
+    }
+
+    companion object {
+        const val NATIVE_APP_NAME = "hardcorezTorProxy"
+        private const val TAG = "HardcorezEngine"
+    }
+}
+
 /**
  * Mengelola satu instance GeckoRuntime per proses serta konfigurasi privasi/keamanan.
  */
@@ -30,6 +143,8 @@ object GeckoEngine {
     private const val UBLOCK_ORIGIN_ID = "uBlock0@raymondhill.net"
     private const val UBLOCK_ORIGIN_XPI_URL =
         "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
+    private const val TOR_PROXY_EXT_ID = "tor-proxy@hardcorez.browser"
+    private const val TOR_PROXY_EXT_URI = "resource://android/assets/extensions/tor_proxy/"
 
     @Volatile
     private var runtime: GeckoRuntime? = null
@@ -148,6 +263,128 @@ object GeckoEngine {
                 null
             }
         )
+    }
+
+    fun ensureTorProxyBridgeInstalled(
+        runtime: GeckoRuntime,
+        bridge: TorProxyBridge,
+        onReadyChanged: (Boolean) -> Unit,
+    ) {
+        val mainHandler = Handler(Looper.getMainLooper())
+        val controller = runtime.webExtensionController
+        controller.ensureBuiltIn(TOR_PROXY_EXT_URI, TOR_PROXY_EXT_ID).then<Void>(
+            { ext ->
+                if (ext == null) {
+                    Log.w(TAG, "Tor proxy built-in extension returned null")
+                    mainHandler.post { onReadyChanged(false) }
+                    return@then null
+                }
+                controller.setAllowedInPrivateBrowsing(ext, true).then<Void>(
+                    { updated ->
+                        val target = updated ?: ext
+                        Log.i(TAG, "Tor proxy extension active (private allowed): ${target.id}")
+                        mainHandler.post { bridge.attach(target, onReadyChanged) }
+                        null
+                    },
+                    { err ->
+                        Log.w(TAG, "Failed enabling Tor proxy in private browsing", err)
+                        mainHandler.post { bridge.attach(ext, onReadyChanged) }
+                        null
+                    },
+                )
+                null
+            },
+            { err ->
+                Log.w(TAG, "Tor proxy built-in extension install failed", err)
+                mainHandler.post { onReadyChanged(false) }
+                null
+            },
+        )
+    }
+
+    fun applyNetworkPrivacy(
+        runtime: GeckoRuntime,
+        dohProvider: DohProvider,
+        torActiveOrStarting: Boolean,
+    ) {
+        val settings = runtime.settings
+        settings.setDohAutoselectEnabled(false)
+        when {
+            torActiveOrStarting -> {
+                // Anti-DNS-leak: jangan kirim kueri DoH langsung ke luar jaringan Tor.
+                settings.setTrustedRecursiveResolverMode(GeckoRuntimeSettings.TRR_MODE_DISABLED)
+            }
+            dohProvider.isEnabled -> {
+                settings.setTrustedRecursiveResolverUri(dohProvider.uri)
+                settings.setTrustedRecursiveResolverExcludedDomains(listOf("localhost", "127.0.0.1"))
+                settings.setTrustedRecursiveResolverMode(GeckoRuntimeSettings.TRR_MODE_ONLY)
+            }
+            else -> {
+                settings.setTrustedRecursiveResolverMode(GeckoRuntimeSettings.TRR_MODE_OFF)
+            }
+        }
+        applyTransportHardeningPrefs(torActiveOrStarting)
+    }
+
+    @androidx.annotation.OptIn(ExperimentalGeckoViewApi::class)
+    private fun applyTransportHardeningPrefs(torActiveOrStarting: Boolean) {
+        val branch = GeckoPreferenceController.PREF_BRANCH_USER
+        val prefs = listOf(
+            GeckoPreferenceController.SetGeckoPreference.setBoolPref(
+                "media.peerconnection.ice.default_address_only",
+                true,
+                branch,
+            ),
+            GeckoPreferenceController.SetGeckoPreference.setBoolPref(
+                "media.peerconnection.ice.proxy_only_if_behind_proxy",
+                true,
+                branch,
+            ),
+            GeckoPreferenceController.SetGeckoPreference.setBoolPref(
+                "media.peerconnection.ice.no_host",
+                true,
+                branch,
+            ),
+            GeckoPreferenceController.SetGeckoPreference.setBoolPref(
+                "network.dns.echconfig.enabled",
+                true,
+                branch,
+            ),
+            GeckoPreferenceController.SetGeckoPreference.setBoolPref(
+                "network.dns.http3_echconfig.enabled",
+                true,
+                branch,
+            ),
+            GeckoPreferenceController.SetGeckoPreference.setBoolPref(
+                "network.proxy.socks_remote_dns",
+                true,
+                branch,
+            ),
+            GeckoPreferenceController.SetGeckoPreference.setBoolPref(
+                "media.peerconnection.enabled",
+                !torActiveOrStarting,
+                branch,
+            ),
+            GeckoPreferenceController.SetGeckoPreference.setBoolPref(
+                "network.http.http3.enable",
+                !torActiveOrStarting,
+                branch,
+            ),
+        )
+        runCatching {
+            GeckoPreferenceController.setGeckoPrefs(prefs).then<Void>(
+                { result ->
+                    Log.i(TAG, "Transport hardening prefs (tor=$torActiveOrStarting): $result")
+                    null
+                },
+                { err ->
+                    Log.w(TAG, "Failed applying transport hardening prefs", err)
+                    null
+                },
+            )
+        }.onFailure { err ->
+            Log.w(TAG, "GeckoPreferenceController.setGeckoPrefs unavailable", err)
+        }
     }
 
     fun applyPreferredColorScheme(

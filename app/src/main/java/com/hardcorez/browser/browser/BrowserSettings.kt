@@ -23,18 +23,42 @@ enum class AddressBarPosition(val label: String) {
 enum class SearchEngine(
     val label: String,
     val queryUrl: String,
+    val supportsAutoAi: Boolean = false,
 ) {
+    BRAVE("Brave Search", "https://search.brave.com/search?q=", supportsAutoAi = true),
     DUCKDUCKGO("DuckDuckGo", "https://duckduckgo.com/?q="),
     STARTPAGE("Startpage", "https://www.startpage.com/sp/search?q="),
-    BRAVE("Brave Search", "https://search.brave.com/search?q="),
     GOOGLE("Google", "https://www.google.com/search?q="),
+    ;
+
+    fun querySuffix(autoAiSummary: Boolean): String = if (supportsAutoAi) {
+        if (autoAiSummary) "&summary=1" else "&summary=0"
+    } else {
+        ""
+    }
+}
+
+enum class DohProvider(
+    val label: String,
+    val uri: String,
+) {
+    CLOUDFLARE("Cloudflare 1.1.1.1", "https://1.1.1.1/dns-query"),
+    QUAD9("Quad9 9.9.9.9", "https://9.9.9.9/dns-query"),
+    ADGUARD("AdGuard DNS", "https://94.140.14.14/dns-query"),
+    OFF("DNS Sistem (Mati)", ""),
+    ;
+
+    val isEnabled: Boolean
+        get() = uri.isNotEmpty()
 }
 
 data class BrowserSettings(
     val language: AppLanguage = AppLanguage.INDONESIAN,
     val theme: ThemePreference = ThemePreference.SYSTEM,
     val addressBarPosition: AddressBarPosition = AddressBarPosition.BOTTOM,
-    val searchEngine: SearchEngine = SearchEngine.DUCKDUCKGO,
+    val searchEngine: SearchEngine = SearchEngine.BRAVE,
+    val autoAiSearchSummary: Boolean = true,
+    val dohProvider: DohProvider = DohProvider.CLOUDFLARE,
     val defaultMode: PrivacyMode = PrivacyMode.BALANCED,
     val httpsOnly: Boolean = true,
     val blockPopups: Boolean = true,
@@ -52,6 +76,21 @@ class BrowserSettingsStore(context: Context) {
 
     fun load(): BrowserSettings {
         val defaults = BrowserSettings()
+        val hasAutoAiKey = prefs.contains(KEY_AUTO_AI_SEARCH_SUMMARY)
+        val storedEngine = enumOrDefault(
+            prefs.getString(KEY_SEARCH_ENGINE, null),
+            defaults.searchEngine,
+        )
+        val resolvedEngine = if (!hasAutoAiKey && storedEngine == SearchEngine.DUCKDUCKGO) {
+            // Migrasi satu kali untuk pengguna v0.6.0 agar AI otomatis langsung aktif di Brave Search.
+            prefs.edit()
+                .putString(KEY_SEARCH_ENGINE, SearchEngine.BRAVE.name)
+                .putBoolean(KEY_AUTO_AI_SEARCH_SUMMARY, true)
+                .apply()
+            SearchEngine.BRAVE
+        } else {
+            storedEngine
+        }
         return BrowserSettings(
             language = enumOrDefault(prefs.getString(KEY_LANGUAGE, null), defaults.language),
             theme = enumOrDefault(prefs.getString(KEY_THEME, null), defaults.theme),
@@ -59,9 +98,14 @@ class BrowserSettingsStore(context: Context) {
                 prefs.getString(KEY_ADDRESS_BAR_POSITION, null),
                 defaults.addressBarPosition,
             ),
-            searchEngine = enumOrDefault(
-                prefs.getString(KEY_SEARCH_ENGINE, null),
-                defaults.searchEngine,
+            searchEngine = resolvedEngine,
+            autoAiSearchSummary = prefs.getBoolean(
+                KEY_AUTO_AI_SEARCH_SUMMARY,
+                defaults.autoAiSearchSummary,
+            ),
+            dohProvider = enumOrDefault(
+                prefs.getString(KEY_DOH_PROVIDER, null),
+                defaults.dohProvider,
             ),
             defaultMode = enumOrDefault(
                 prefs.getString(KEY_DEFAULT_MODE, null),
@@ -91,6 +135,8 @@ class BrowserSettingsStore(context: Context) {
             .putString(KEY_THEME, settings.theme.name)
             .putString(KEY_ADDRESS_BAR_POSITION, settings.addressBarPosition.name)
             .putString(KEY_SEARCH_ENGINE, settings.searchEngine.name)
+            .putBoolean(KEY_AUTO_AI_SEARCH_SUMMARY, settings.autoAiSearchSummary)
+            .putString(KEY_DOH_PROVIDER, settings.dohProvider.name)
             .putString(KEY_DEFAULT_MODE, settings.defaultMode.name)
             .putBoolean(KEY_HTTPS_ONLY, settings.httpsOnly)
             .putBoolean(KEY_BLOCK_POPUPS, settings.blockPopups)
@@ -112,6 +158,8 @@ class BrowserSettingsStore(context: Context) {
         const val KEY_THEME = "theme"
         const val KEY_ADDRESS_BAR_POSITION = "address_bar_position"
         const val KEY_SEARCH_ENGINE = "search_engine"
+        const val KEY_AUTO_AI_SEARCH_SUMMARY = "auto_ai_search_summary"
+        const val KEY_DOH_PROVIDER = "doh_provider"
         const val KEY_DEFAULT_MODE = "default_mode"
         const val KEY_HTTPS_ONLY = "https_only"
         const val KEY_BLOCK_POPUPS = "block_popups"

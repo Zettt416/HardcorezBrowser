@@ -9,11 +9,18 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.URLUtil
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.hardcorez.browser.engine.GeckoEngine
 import com.hardcorez.browser.engine.PrivacyMode
+import com.hardcorez.browser.engine.TorManager
+import com.hardcorez.browser.engine.TorProxyBridge
+import com.hardcorez.browser.engine.TorProxyConfig
+import com.hardcorez.browser.engine.TorProxyMode
+import com.hardcorez.browser.engine.TorState
+import com.hardcorez.browser.engine.TorStatus
 import com.hardcorez.browser.engine.UBlockStatus
 import com.hardcorez.browser.engine.UrlSanitizer
 import org.mozilla.geckoview.AllowOrDeny
@@ -28,6 +35,7 @@ import java.util.UUID
 data class DownloadNotice(
     val fileName: String,
     val failed: Boolean = false,
+    val blockedByTor: Boolean = false,
 )
 
 data class BrowserTab(
@@ -62,6 +70,9 @@ class BrowserController(
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val initialSettings = settingsStore?.load() ?: BrowserSettings()
+    private val torProxyBridge = TorProxyBridge()
+    private var torManager: TorManager? = null
+    private var reloadPendingAfterTorConnect = false
     private var accessSeq = 0L
 
     var settings by mutableStateOf(initialSettings)
@@ -99,13 +110,19 @@ class BrowserController(
     var findQuery by mutableStateOf("")
         private set
 
-    var findMatchCurrent by mutableStateOf(0)
+    var findMatchCurrent by mutableIntStateOf(0)
         private set
 
-    var findMatchTotal by mutableStateOf(0)
+    var findMatchTotal by mutableIntStateOf(0)
         private set
 
     var uBlockStatus by mutableStateOf(UBlockStatus.INSTALLING)
+        private set
+
+    var torStatus by mutableStateOf(TorStatus())
+        private set
+
+    var torProxyBridgeReady by mutableStateOf(false)
         private set
 
     val activeTab: BrowserTab
@@ -120,6 +137,13 @@ class BrowserController(
 
         GeckoEngine.applyPreferredColorScheme(runtime, initialSettings.theme)
         GeckoEngine.applyMode(runtime, activeMode, httpsOnlyEnabled)
+        GeckoEngine.applyNetworkPrivacy(
+            runtime = runtime,
+            dohProvider = initialSettings.dohProvider,
+            torActiveOrStarting = false,
+        )
+        installTorProxyBridge()
+        torManager = appContext?.let { TorManager(it, ::handleTorStatusUpdate) }
         installUBlockOrigin()
         openTab(mode = activeMode, initialUrl = initialUrl)
     }
@@ -132,6 +156,85 @@ class BrowserController(
     private fun installUBlockOrigin() {
         GeckoEngine.ensureUBlockOriginInstalled(runtime) { status ->
             uBlockStatus = status
+        }
+    }
+
+    private fun installTorProxyBridge() {
+        GeckoEngine.ensureTorProxyBridgeInstalled(runtime, torProxyBridge) { ready ->
+            torProxyBridgeReady = ready
+        }
+    }
+
+    fun setTorEnabled(enabled: Boolean) {
+        if (enabled) {
+            if (!torProxyBridgeReady) {
+                installTorProxyBridge()
+            }
+            reloadPendingAfterTorConnect = activeTab.url.isNotBlank()
+            GeckoEngine.applyNetworkPrivacy(
+                runtime = runtime,
+                dohProvider = settings.dohProvider,
+                torActiveOrStarting = true,
+            )
+            // Fail-closed: blokir lalu lintas langsung sebelum Tor bootstrap dimulai.
+            torProxyBridge.updateConfig(TorProxyConfig(TorProxyMode.BLOCK))
+            torManager?.start()
+        } else {
+            reloadPendingAfterTorConnect = false
+            torManager?.stop()
+        }
+    }
+
+    fun retryTor() {
+        torManager?.stop()
+        setTorEnabled(true)
+    }
+
+    fun requestNewTorIdentity(onResult: (Boolean) -> Unit) {
+        torManager?.requestNewIdentity(onResult)
+    }
+
+    private fun handleTorStatusUpdate(status: TorStatus) {
+        val previous = torStatus
+        torStatus = status
+        val torEngaged = status.state != TorState.OFF
+        GeckoEngine.applyNetworkPrivacy(
+            runtime = runtime,
+            dohProvider = settings.dohProvider,
+            torActiveOrStarting = torEngaged,
+        )
+        when (status.state) {
+            TorState.OFF -> torProxyBridge.updateConfig(TorProxyConfig(TorProxyMode.DIRECT))
+            TorState.STARTING, TorState.ERROR -> torProxyBridge.updateConfig(TorProxyConfig(TorProxyMode.BLOCK))
+            TorState.CONNECTED -> {
+                if (status.socksPort in 1..65535) {
+                    torProxyBridge.updateConfig(
+                        TorProxyConfig(TorProxyMode.SOCKS, "127.0.0.1", status.socksPort)
+                    )
+                } else {
+                    torProxyBridge.updateConfig(TorProxyConfig(TorProxyMode.BLOCK))
+                }
+            }
+        }
+        if (previous.state != TorState.CONNECTED && status.state == TorState.CONNECTED) {
+            val shouldReload = reloadPendingAfterTorConnect || activeTab.url.isNotBlank()
+            reloadPendingAfterTorConnect = false
+            if (shouldReload) {
+                mainHandler.postDelayed(
+                    {
+                        val tab = tabs.firstOrNull { it.id == activeTabId }
+                        if (
+                            torStatus.state == TorState.CONNECTED &&
+                            tab != null &&
+                            tab.url.isNotBlank() &&
+                            !tab.isHibernated
+                        ) {
+                            tab.session.reload()
+                        }
+                    },
+                    150L,
+                )
+            }
         }
     }
 
@@ -192,9 +295,7 @@ class BrowserController(
             closeFindInPage()
         }
         val removed = tabs.removeAt(index)
-        if (removed.session.isOpen) {
-            removed.session.close()
-        }
+        closeSessionSafely(removed.session)
         isFullScreen = false
 
         if (tabs.isEmpty()) {
@@ -297,9 +398,7 @@ class BrowserController(
         )
         toHibernate.forEach { id ->
             val tab = tabs.firstOrNull { it.id == id } ?: return@forEach
-            if (tab.session.isOpen) {
-                tab.session.close()
-            }
+            closeSessionSafely(tab.session)
             updateTab(id) {
                 it.copy(
                     isHibernated = true,
@@ -363,6 +462,13 @@ class BrowserController(
         }
         if (previous.theme != next.theme) {
             GeckoEngine.applyPreferredColorScheme(runtime, next.theme)
+        }
+        if (previous.dohProvider != next.dohProvider) {
+            GeckoEngine.applyNetworkPrivacy(
+                runtime = runtime,
+                dohProvider = next.dohProvider,
+                torActiveOrStarting = torStatus.state != TorState.OFF,
+            )
         }
     }
 
@@ -559,23 +665,60 @@ class BrowserController(
         closeFindInPage()
         isFullScreen = false
         clearHistory()
+        if (torStatus.state == TorState.CONNECTED) {
+            torManager?.requestNewIdentity {}
+        }
+        val freshId = UUID.randomUUID().toString()
+        val freshSession = GeckoEngine.createSession(
+            runtime = runtime,
+            mode = modeAfterBurn,
+            desktopMode = false,
+            allowJavascript = true,
+            openImmediately = true,
+        )
+        val freshTab = BrowserTab(
+            id = freshId,
+            mode = modeAfterBurn,
+            session = freshSession,
+            lastAccessedAt = ++accessSeq,
+        )
+        attachDelegates(freshId, freshSession)
+
         val oldTabs = tabs.toList()
         tabs.clear()
-        oldTabs.forEach {
-            if (it.session.isOpen) it.session.close()
-        }
+        tabs.add(freshTab)
+        activeTabId = freshId
+        oldTabs.forEach { closeSessionSafely(it.session) }
+        syncActiveTabState()
 
         GeckoEngine.clearAllBrowsingData(runtime) {
-            openTab(mode = modeAfterBurn, select = true)
             onDone()
         }
     }
 
     fun releaseSessions() {
-        tabs.forEach {
-            if (it.session.isOpen) it.session.close()
-        }
+        mainHandler.removeCallbacksAndMessages(null)
+        torManager?.release()
+        torProxyBridge.resetAndDetach()
+        GeckoEngine.applyNetworkPrivacy(
+            runtime = runtime,
+            dohProvider = settings.dohProvider,
+            torActiveOrStarting = false,
+        )
+        tabs.forEach { closeSessionSafely(it.session) }
         tabs.clear()
+    }
+
+    private fun closeSessionSafely(session: GeckoSession) {
+        session.contentDelegate = null
+        session.progressDelegate = null
+        session.navigationDelegate = null
+        session.permissionDelegate = null
+        session.promptDelegate = null
+        session.contentBlockingDelegate = null
+        if (session.isOpen) {
+            session.close()
+        }
     }
 
     private fun switchActiveModeIfNeeded(mode: PrivacyMode) {
@@ -589,11 +732,16 @@ class BrowserController(
         val sanitized = UrlSanitizer.resolveInput(
             raw = rawInput,
             searchBaseUrl = settings.searchEngine.queryUrl,
+            searchSuffix = settings.searchEngine.querySuffix(settings.autoAiSearchSummary),
             stripTracking = settings.stripTrackingParams,
         )
         if (sanitized.url.isBlank()) return
 
         val tab = tabs.firstOrNull { it.id == tabId } ?: return
+        if (tab.isHibernated) {
+            wakeTabIfNeeded(tabId)
+        }
+        val liveTab = tabs.firstOrNull { it.id == tabId } ?: return
         updateTab(tabId) {
             it.copy(
                 url = sanitized.url,
@@ -601,7 +749,7 @@ class BrowserController(
                 isLoading = true,
             )
         }
-        tab.session.loadUri(sanitized.url)
+        liveTab.session.loadUri(sanitized.url)
     }
 
     private fun attachDelegates(tabId: String, session: GeckoSession) {
@@ -610,9 +758,14 @@ class BrowserController(
                 val cleanTitle = title?.trim().orEmpty()
                 if (cleanTitle.isNotEmpty()) {
                     updateTab(tabId) { it.copy(title = cleanTitle) }
-                    val tabUrl = tabs.firstOrNull { it.id == tabId }?.url.orEmpty()
+                    val tab = tabs.firstOrNull { it.id == tabId }
+                    val tabUrl = tab?.url.orEmpty()
                     val top = history.firstOrNull()
                     if (
+                        tab != null &&
+                        tab.mode == PrivacyMode.BALANCED &&
+                        settings.saveHistory &&
+                        torStatus.state == TorState.OFF &&
                         tabUrl.isNotBlank() &&
                         top != null &&
                         BrowserDataCodec.normalizeUrlKey(top.url) == BrowserDataCodec.normalizeUrlKey(tabUrl) &&
@@ -664,7 +817,12 @@ class BrowserController(
                 updateTab(tabId) { it.copy(isLoading = false, progress = 100) }
                 if (success) {
                     val tab = tabs.firstOrNull { it.id == tabId }
-                    if (tab != null && tab.mode == PrivacyMode.BALANCED && settings.saveHistory) {
+                    if (
+                        tab != null &&
+                        tab.mode == PrivacyMode.BALANCED &&
+                        settings.saveHistory &&
+                        torStatus.state == TorState.OFF
+                    ) {
                         recordHistory(tab.url, tab.title)
                     }
                 }
@@ -737,6 +895,7 @@ class BrowserController(
                 }
 
                 if (
+                    settings.stripTrackingParams &&
                     request.target == GeckoSession.NavigationDelegate.TARGET_WINDOW_CURRENT &&
                     !request.isRedirect &&
                     uri != lastStrippedRedirect
@@ -892,6 +1051,15 @@ class BrowserController(
         fileName: String,
         mimeType: String?,
     ) {
+        if (torStatus.state != TorState.OFF) {
+            // Anti-leak: Android DownloadManager tidak melewati proxy SOCKS5 Tor.
+            pendingDownloadNotice = DownloadNotice(
+                fileName = fileName,
+                failed = true,
+                blockedByTor = true,
+            )
+            return
+        }
         val ctx = appContext
         val dm = ctx?.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
         if (ctx != null && dm != null) {

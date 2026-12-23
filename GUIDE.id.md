@@ -39,13 +39,17 @@ Beralih mode kapan saja dari **Halaman Awal**, pil mode di **Bilah Navigasi**, a
 
 ---
 
-## 3. Perisai Privasi & uBlock Origin
+## 3. Perisai Privasi, DoH+ECH, Mode Tor & uBlock Origin
 
 Ketuk ikon **Perisai** di sebelah bilah alamat untuk membuka **Perisai Privasi**:
 
 1. Pantau metrik **Pelacak Diblokir** dan **Parameter Dihapus** untuk tab aktif.
 2. Cek status ekstensi **uBlock Origin** (`Aktif`, `Memasang...`, atau `Ulangi` jika inisialisasi sempat gagal).
-3. Atur proteksi langsung:
+3. Kelola **DNS Terenkripsi (DoH + ECH)** & **Mode Tor 1-Ketukan (Anonim)**:
+   - Secara default, browsing harian memakai **DoH + ECH** (`Cloudflare 1.1.1.1`) untuk menembus blokir DNS ISP tanpa melambatkan koneksi.
+   - Aktifkan **Mode Tor** untuk merutekan seluruh trafik dan DNS (`proxyDNS: true`) lewat daemon Tor bawaan. Bersifat **fail-closed** (trafik ditahan selama bootstrap/error agar tidak bocor); WebRTC & HTTP/3 QUIC dimatikan selama Tor aktif, pencatatan riwayat dihentikan, dan unduhan langsung via `DownloadManager` Android diblokir.
+   - Saat terhubung, ketuk **IP Baru (Sirkuit Baru)** untuk merotasi sirkuit keluar Tor (`NEWNYM`).
+4. Atur proteksi langsung:
    - **HTTPS-Only:** Memaksa koneksi aman HTTPS bila tersedia.
    - **Blokir Pop-up:** Mencegah jendela pop-up yang mengganggu (menampilkan notifikasi dengan tombol **Buka** jika Anda ingin mengizinkan pop-up tertentu).
    - **Situs Desktop:** Meminta tampilan versi desktop pada tab aktif.
@@ -79,7 +83,8 @@ Buka **Pengaturan** dari tombol gerigi di Halaman Awal, Menu Cepat, atau Perisai
 - **Bahasa (`Indonesia` / `English`):** Mengubah bahasa seluruh menu, label, Halaman Awal, Perisai Privasi, Pengaturan, Pustaka, Unduhan, dan Panduan di dalam aplikasi **seketika** tanpa perlu restart atau menutup tab yang terbuka.
 - **Tema (`Sistem` / `Gelap` / `Terang`):** Mengubah tampilan antarmuka aplikasi sekaligus menyinkronkan `prefers-color-scheme` ke halaman web.
 - **Bilah Alamat (`Bawah` / `Atas`):** Pilih bilah di bawah untuk kenyamanan satu tangan atau di atas untuk tata letak klasik.
-- **Mesin Pencari (`DuckDuckGo`, `Startpage`, `Brave Search`, `Google`):** Tentukan mesin pencari utama saat mengetik kata kunci di bilah alamat.
+- **Mesin Pencari (`Brave Search`, `DuckDuckGo`, `Startpage`, `Google`):** Tentukan mesin pencari utama saat mengetik kata kunci di bilah alamat. Default **Brave Search** dilengkapi toggle **Jawaban AI Otomatis (`&summary=1`)** tanpa login/API key.
+- **DNS Terenkripsi (`DoH + ECH`):** Pilih `Cloudflare 1.1.1.1` (default), `Quad9 9.9.9.9`, `AdGuard DNS`, atau `DNS Sistem (Mati)`. Otomatis dialihkan ke Tor saat Mode Tor aktif.
 - **Mode Awal (`Seimbang` / `Ekstrem`):** Tentukan mode privasi default saat HardcorezBrowser baru dibuka.
 - **Toggle Lainnya:**
   - **Bookmark Halaman Awal:** Tampilkan atau sembunyikan kartu Akses Cepat di Halaman Awal.
@@ -93,7 +98,7 @@ Buka **Pengaturan** dari tombol gerigi di Halaman Awal, Menu Cepat, atau Perisai
 ## 6. Tombol Bakar & Manajemen RAM Per Tab
 
 ### Tombol Bakar Seketika
-Mengetuk tombol **Api** (atau **Bakar Semua** di panel Tab) akan menutup semua tab terbuka, membuka Halaman Awal bersih, dan memerintahkan `StorageController` GeckoView untuk menghapus cookie, cache, data situs, serta riwayat kunjungan—sementara bookmark dan pengaturan Anda tetap aman.
+Mengetuk tombol **Api** (atau **Bakar Semua** di panel Tab) mengganti tab secara atomik ke Halaman Awal bersih, menutup semua tab lama, merotasi sirkuit Tor (`NEWNYM`) bila Tor sedang terhubung, dan memerintahkan `StorageController` GeckoView untuk menghapus cookie, cache, data situs, serta riwayat kunjungan—sementara bookmark dan pengaturan Anda tetap aman.
 
 ### Kebijakan Memori Per Tab (`TabMemoryPolicy`)
 - Tab di latar belakang otomatis diredam (`setActive(false)` dan `PRIORITY_DEFAULT`) agar tidak menguras baterai atau CPU.

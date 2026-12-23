@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.outlined.CodeOff
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DesktopWindows
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FindInPage
 import androidx.compose.material.icons.outlined.GridView
@@ -51,8 +53,10 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.VpnLock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,6 +64,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -97,6 +102,7 @@ import com.hardcorez.browser.browser.BookmarkItem
 import com.hardcorez.browser.browser.BrowserDataCodec
 import com.hardcorez.browser.browser.BrowserSettings
 import com.hardcorez.browser.browser.BrowserTab
+import com.hardcorez.browser.browser.DohProvider
 import com.hardcorez.browser.browser.DownloadItem
 import com.hardcorez.browser.browser.HistoryItem
 import com.hardcorez.browser.browser.SearchEngine
@@ -105,6 +111,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import com.hardcorez.browser.engine.PrivacyMode
+import com.hardcorez.browser.engine.TorState
+import com.hardcorez.browser.engine.TorStatus
 import com.hardcorez.browser.engine.UBlockStatus
 import com.hardcorez.browser.engine.UrlSanitizer
 import com.hardcorez.browser.ui.i18n.LocalAppStrings
@@ -171,12 +179,17 @@ fun ShieldSheet(
     httpsOnlyEnabled: Boolean,
     blockPopupsEnabled: Boolean,
     uBlockStatus: UBlockStatus,
+    dohProvider: DohProvider,
+    torStatus: TorStatus,
     onSelectMode: (PrivacyMode) -> Unit,
     onToggleHttpsOnly: () -> Unit,
     onToggleBlockPopups: () -> Unit,
     onToggleDesktopMode: () -> Unit,
     onToggleJavascript: () -> Unit,
     onRetryUBlock: () -> Unit,
+    onToggleTor: (Boolean) -> Unit,
+    onRetryTor: () -> Unit,
+    onNewTorIdentity: () -> Unit,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -349,6 +362,158 @@ fun ShieldSheet(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+            }
+
+            val torEngaged = torStatus.state != TorState.OFF
+            val torSubtitle = when (torStatus.state) {
+                TorState.OFF -> s.torOffSubtitle
+                TorState.STARTING -> s.torStartingSubtitle(torStatus.bootstrapProgress)
+                TorState.CONNECTED -> s.torConnectedSubtitle
+                TorState.ERROR -> s.torErrorSubtitle
+            }
+            val dohDotColor = when {
+                torEngaged -> extraColors.shieldVerified
+                dohProvider.isEnabled -> extraColors.shieldVerified
+                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+            }
+            val dohStatusLine = if (torEngaged) {
+                s.dohViaTorLine
+            } else {
+                "${s.dohProviderTitle} · ${s.dohProviderLabel(dohProvider)}"
+            }
+            Surface(
+                shape = RoundedCornerShape(HardcorezRadii.Container),
+                color = extraColors.surfaceTrough,
+                border = BorderStroke(
+                    1.dp,
+                    if (torStatus.state == TorState.ERROR) {
+                        MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
+                    } else if (torStatus.state == TorState.CONNECTED) {
+                        extraColors.shieldVerified.copy(alpha = 0.45f)
+                    } else {
+                        extraColors.hairline
+                    },
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ShieldSwitchRow(
+                        icon = Icons.Outlined.VpnLock,
+                        title = s.torModeTitle,
+                        subtitle = torSubtitle,
+                        checked = torEngaged,
+                        onCheckedChange = onToggleTor,
+                    )
+                    if (torStatus.state == TorState.STARTING) {
+                        if (torStatus.bootstrapProgress > 0) {
+                            LinearProgressIndicator(
+                                progress = { (torStatus.bootstrapProgress / 100f).coerceIn(0f, 1f) },
+                                color = extraColors.brandAccent,
+                                trackColor = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .padding(bottom = 12.dp)
+                                    .height(3.dp),
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                color = extraColors.brandAccent,
+                                trackColor = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .padding(bottom = 12.dp)
+                                    .height(3.dp),
+                            )
+                        }
+                    }
+                    if (torStatus.state == TorState.CONNECTED) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = extraColors.hairline,
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable { onNewTorIdentity() }
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Shuffle,
+                                contentDescription = null,
+                                tint = extraColors.shieldVerified,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = s.torNewCircuitAction,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                    if (torStatus.state == TorState.ERROR) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = extraColors.hairline,
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        ) {
+                            TextButton(
+                                onClick = { onToggleTor(false) },
+                                shape = RoundedCornerShape(HardcorezRadii.Nested),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text(s.torTurnOffAction)
+                            }
+                            FilledTonalButton(
+                                onClick = onRetryTor,
+                                shape = RoundedCornerShape(HardcorezRadii.Nested),
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = extraColors.brandAccent,
+                                    contentColor = extraColors.onBrandAccent,
+                                ),
+                            ) {
+                                Text(s.torRetryAction)
+                            }
+                        }
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = extraColors.hairline,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable(onClick = onOpenSettings)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Dns,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        StatusDot(color = dohDotColor)
+                        Text(
+                            text = dohStatusLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
 
@@ -912,6 +1077,7 @@ fun SettingsSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Row(
+                                    modifier = Modifier.weight(1f),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
@@ -927,8 +1093,39 @@ fun SettingsSheet(
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
+                                    if (engine.supportsAutoAi) {
+                                        val isAutoAiActive = isSelected && settings.autoAiSearchSummary
+                                        Surface(
+                                            shape = RoundedCornerShape(HardcorezRadii.Stamp),
+                                            color = if (isAutoAiActive) {
+                                                extraColors.brandAccent.copy(alpha = 0.14f)
+                                            } else {
+                                                MaterialTheme.colorScheme.surface
+                                            },
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isAutoAiActive) {
+                                                    extraColors.brandAccent.copy(alpha = 0.35f)
+                                                } else {
+                                                    extraColors.hairline
+                                                },
+                                            ),
+                                        ) {
+                                            Text(
+                                                text = s.searchEngineAutoAiBadge,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isAutoAiActive) {
+                                                    extraColors.brandAccent
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
                                 }
                                 if (isSelected) {
+                                    Spacer(Modifier.width(8.dp))
                                     Icon(
                                         imageVector = Icons.Outlined.Check,
                                         contentDescription = s.selectedDesc,
@@ -948,6 +1145,36 @@ fun SettingsSheet(
                 }
             }
 
+            Surface(
+                shape = RoundedCornerShape(HardcorezRadii.Container),
+                color = extraColors.surfaceTrough,
+                border = BorderStroke(1.dp, extraColors.hairline),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                ShieldSwitchRow(
+                    icon = Icons.Outlined.AutoAwesome,
+                    title = s.autoAiSearchTitle,
+                    subtitle = if (settings.searchEngine.supportsAutoAi) {
+                        s.autoAiSearchActiveSubtitle
+                    } else {
+                        s.autoAiSearchInactiveEngineSubtitle
+                    },
+                    checked = settings.searchEngine.supportsAutoAi && settings.autoAiSearchSummary,
+                    onCheckedChange = { checked ->
+                        onUpdateSettings { current ->
+                            if (checked) {
+                                current.copy(
+                                    searchEngine = SearchEngine.BRAVE,
+                                    autoAiSearchSummary = true,
+                                )
+                            } else {
+                                current.copy(autoAiSearchSummary = false)
+                            }
+                        }
+                    },
+                )
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = s.startupModeTitle,
@@ -965,6 +1192,71 @@ fun SettingsSheet(
             HorizontalDivider(color = extraColors.hairline)
 
             SettingsSectionLabel(s.sectionPrivacySecurity)
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = s.dohProviderTitle,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Surface(
+                    shape = RoundedCornerShape(HardcorezRadii.Container),
+                    color = extraColors.surfaceTrough,
+                    border = BorderStroke(1.dp, extraColors.hairline),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        DohProvider.entries.forEachIndexed { index, provider ->
+                            val isSelected = settings.dohProvider == provider
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp)
+                                    .clickable {
+                                        onUpdateSettings { it.copy(dohProvider = provider) }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    StatusDot(
+                                        color = if (isSelected) {
+                                            extraColors.brandAccent
+                                        } else {
+                                            extraColors.hairline
+                                        },
+                                    )
+                                    Text(
+                                        text = s.dohProviderLabel(provider),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                if (isSelected) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = s.selectedDesc,
+                                        tint = extraColors.brandAccent,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            if (index < DohProvider.entries.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                    color = extraColors.hairline,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             Surface(
                 shape = RoundedCornerShape(HardcorezRadii.Container),

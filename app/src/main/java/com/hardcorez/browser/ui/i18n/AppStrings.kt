@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.hardcorez.browser.browser.AddressBarPosition
 import com.hardcorez.browser.browser.AppLanguage
+import com.hardcorez.browser.browser.DohProvider
 import com.hardcorez.browser.browser.ThemePreference
 import com.hardcorez.browser.engine.PrivacyMode
 
@@ -21,11 +22,15 @@ data class AppStrings(
     val statusUBlockActive: String,
     val statusUBlockInstalling: String,
     val statusUBlockFailed: String,
+    val statusTorConnected: String,
+    val statusTorError: String,
     val metricTrackers: String,
     val metricParams: String,
     val metricTabs: String,
     val capUBlock: String,
     val capHttpsOnly: String,
+    val capDoh: String,
+    val capTor: String,
     val capAntiCapture: String,
     val capEtpStandard: String,
     val quickAccessTitle: String,
@@ -98,9 +103,28 @@ data class AppStrings(
     val showQuickBookmarksSubtitle: String,
     val sectionSearchDefaults: String,
     val searchEngineTitle: String,
+    val searchEngineAutoAiBadge: String,
+    val autoAiSearchTitle: String,
+    val autoAiSearchActiveSubtitle: String,
+    val autoAiSearchInactiveEngineSubtitle: String,
     val selectedDesc: String,
     val startupModeTitle: String,
     val sectionPrivacySecurity: String,
+    val dohProviderTitle: String,
+    val dohSystemOffLabel: String,
+    val dohActiveTag: String,
+    val dohOffTag: String,
+    val dohViaTorLine: String,
+    val torModeTitle: String,
+    val torOffSubtitle: String,
+    val torConnectedSubtitle: String,
+    val torErrorSubtitle: String,
+    val torNewCircuitAction: String,
+    val torNewCircuitDoneMsg: String,
+    val torNewCircuitFailedMsg: String,
+    val torRetryAction: String,
+    val torTurnOffAction: String,
+    val torConnectedBannerMsg: String,
     val stripTrackingTitle: String,
     val stripTrackingSubtitle: String,
     val saveHistoryTitle: String,
@@ -150,17 +174,47 @@ data class AppStrings(
         AddressBarPosition.TOP -> barTop
     }
 
+    fun dohProviderLabel(provider: DohProvider): String =
+        if (provider == DohProvider.OFF) dohSystemOffLabel else provider.label
+
+    fun torStartingSubtitle(progress: Int): String =
+        if (languageIsIndonesian()) {
+            "Menghubungkan Tor ($progress%) · Lalu lintas ditahan agar tidak bocor"
+        } else {
+            "Connecting to Tor ($progress%) · Traffic paused to prevent leaks"
+        }
+
+    fun statusTorConnecting(progress: Int): String =
+        if (languageIsIndonesian()) {
+            "Menghubungkan Tor ($progress%)..."
+        } else {
+            "Connecting to Tor ($progress%)..."
+        }
+
     fun resolveTabTitle(title: String, mode: PrivacyMode): String =
         title.trim().ifEmpty {
             if (mode == PrivacyMode.HARDCORE) hardcoreTabTitle else newTabTitle
         }
 
-    fun formatDownloadNotice(fileName: String, failed: Boolean): String =
-        if (failed) {
+    fun formatDownloadNotice(
+        fileName: String,
+        failed: Boolean,
+        blockedByTor: Boolean = false,
+    ): String = when {
+        blockedByTor -> {
+            if (languageIsIndonesian()) {
+                "Unduhan diblokir saat Mode Tor aktif agar IP tidak bocor: $fileName"
+            } else {
+                "Download blocked in Tor Mode to prevent IP leak: $fileName"
+            }
+        }
+        failed -> {
             if (languageIsIndonesian()) "Gagal memulai unduhan $fileName" else "Failed to start download: $fileName"
-        } else {
+        }
+        else -> {
             if (languageIsIndonesian()) "Mengunduh $fileName" else "Downloading $fileName"
         }
+    }
 
     fun formatBookmarkTabLabel(count: Int): String = "Bookmark ($count)"
 
@@ -186,11 +240,15 @@ val IndonesianStrings = AppStrings(
     statusUBlockActive = "uBlock aktif · Mode Seimbang",
     statusUBlockInstalling = "Pasang uBlock · Mode Seimbang",
     statusUBlockFailed = "uBlock gagal · Mode Seimbang",
+    statusTorConnected = "Tor aktif · Anonim",
+    statusTorError = "Tor terputus · Lalu lintas ditahan",
     metricTrackers = "Pelacak",
     metricParams = "Parameter",
     metricTabs = "Tab",
     capUBlock = "uBlock",
     capHttpsOnly = "HTTPS-Only",
+    capDoh = "DoH+ECH",
+    capTor = "Tor",
     capAntiCapture = "Anti-Tangkap",
     capEtpStandard = "ETP Standar",
     quickAccessTitle = "Akses Cepat",
@@ -263,9 +321,28 @@ val IndonesianStrings = AppStrings(
     showQuickBookmarksSubtitle = "Tampilkan grid situs cepat di Halaman Awal",
     sectionSearchDefaults = "Pencarian & Bawaan",
     searchEngineTitle = "Mesin Pencari",
+    searchEngineAutoAiBadge = "AI Otomatis",
+    autoAiSearchTitle = "Jawaban AI Otomatis",
+    autoAiSearchActiveSubtitle = "Tampilkan ringkasan AI di paling atas hasil Brave Search tanpa login",
+    autoAiSearchInactiveEngineSubtitle = "Aktifkan untuk beralih ke Brave Search dengan ringkasan AI otomatis",
     selectedDesc = "Dipilih",
     startupModeTitle = "Mode Saat Dibuka",
     sectionPrivacySecurity = "Privasi & Keamanan",
+    dohProviderTitle = "DNS Terenkripsi (DoH + ECH)",
+    dohSystemOffLabel = "DNS Sistem (Mati)",
+    dohActiveTag = "DoH + ECH",
+    dohOffTag = "DNS Sistem",
+    dohViaTorLine = "DNS dialihkan lewat Tor (anti-bocor)",
+    torModeTitle = "Mode Tor (Anonim)",
+    torOffSubtitle = "Sembunyikan IP & tembus blokir ISP lewat jaringan Tor",
+    torConnectedSubtitle = "Terhubung ke Tor · IP tersembunyi & DNS lewat Tor",
+    torErrorSubtitle = "Gagal terhubung ke Tor · Lalu lintas ditahan demi keamanan",
+    torNewCircuitAction = "IP Baru (Sirkuit Baru)",
+    torNewCircuitDoneMsg = "Sirkuit Tor baru diminta",
+    torNewCircuitFailedMsg = "Gagal mengganti sirkuit Tor",
+    torRetryAction = "Coba Lagi",
+    torTurnOffAction = "Matikan Tor",
+    torConnectedBannerMsg = "Tor terhubung · IP tersembunyi",
     stripTrackingTitle = "Hapus Parameter Pelacak URL",
     stripTrackingSubtitle = "Buang utm_, fbclid, gclid dari tautan",
     saveHistoryTitle = "Simpan Riwayat",
@@ -303,8 +380,8 @@ val IndonesianStrings = AppStrings(
             body = "Seimbang menjaga kompatibilitas situs harian dengan ETP standar dan uBlock Origin. Ekstrem mengaktifkan sesi private terisolasi, anti-fingerprinting, anti-screenshot, serta menonaktifkan pencatatan riwayat.",
         ),
         GuideItem(
-            title = "Perisai Privasi & uBlock Origin",
-            body = "Ketuk ikon perisai di samping bilah alamat untuk melihat statistik pelacak diblokir, parameter URL yang dibuang, dan sakelar HTTPS-Only, Blokir Pop-up, Situs Desktop, atau JavaScript.",
+            title = "Perisai Privasi, DoH+ECH & Tor",
+            body = "Ketuk ikon perisai untuk memantau pelacak diblokir, uBlock Origin, status DoH+ECH (penembus blokir DNS ISP), serta mengaktifkan Mode Tor 1-ketukan agar IP tersembunyi (fail-closed anti-bocor).",
         ),
         GuideItem(
             title = "Tombol Bakar (Api)",
@@ -312,7 +389,7 @@ val IndonesianStrings = AppStrings(
         ),
         GuideItem(
             title = "Menu Cepat, Pustaka & Unduhan",
-            body = "Ketuk tombol menu di kanan bilah alamat untuk simpan Bookmark, salin/bagikan tautan, cari teks di halaman, cek daftar Unduhan, atau ubah posisi bilah alamat & bahasa di Pengaturan.",
+            body = "Ketuk tombol menu di kanan bilah alamat untuk simpan Bookmark, salin/bagikan tautan, cari teks di halaman, cek daftar Unduhan, atau atur Brave Search AI otomatis, posisi bilah alamat & bahasa di Pengaturan.",
         ),
         GuideItem(
             title = "Manajemen RAM Otomatis",
@@ -328,11 +405,15 @@ val EnglishStrings = AppStrings(
     statusUBlockActive = "uBlock active · Balanced Mode",
     statusUBlockInstalling = "Installing uBlock · Balanced Mode",
     statusUBlockFailed = "uBlock failed · Balanced Mode",
+    statusTorConnected = "Tor active · Anonymous",
+    statusTorError = "Tor disconnected · Traffic paused",
     metricTrackers = "Trackers",
     metricParams = "Params",
     metricTabs = "Tabs",
     capUBlock = "uBlock",
     capHttpsOnly = "HTTPS-Only",
+    capDoh = "DoH+ECH",
+    capTor = "Tor",
     capAntiCapture = "No-Capture",
     capEtpStandard = "Standard ETP",
     quickAccessTitle = "Quick Access",
@@ -405,9 +486,28 @@ val EnglishStrings = AppStrings(
     showQuickBookmarksSubtitle = "Display bookmark shortcuts grid on Start Page",
     sectionSearchDefaults = "Search & Defaults",
     searchEngineTitle = "Search Engine",
+    searchEngineAutoAiBadge = "Auto AI",
+    autoAiSearchTitle = "Automatic AI Answers",
+    autoAiSearchActiveSubtitle = "Show AI summary at the top of Brave Search results without login",
+    autoAiSearchInactiveEngineSubtitle = "Turn on to switch to Brave Search with automatic AI summaries",
     selectedDesc = "Selected",
     startupModeTitle = "Startup Mode",
     sectionPrivacySecurity = "Privacy & Security",
+    dohProviderTitle = "Encrypted DNS (DoH + ECH)",
+    dohSystemOffLabel = "System DNS (Off)",
+    dohActiveTag = "DoH + ECH",
+    dohOffTag = "System DNS",
+    dohViaTorLine = "DNS routed via Tor (anti-leak)",
+    torModeTitle = "Tor Mode (Anonymous)",
+    torOffSubtitle = "Hide IP & bypass ISP blocks via the Tor network",
+    torConnectedSubtitle = "Connected to Tor · IP hidden & DNS via Tor",
+    torErrorSubtitle = "Tor connection failed · Traffic blocked for safety",
+    torNewCircuitAction = "New IP (New Circuit)",
+    torNewCircuitDoneMsg = "New Tor circuit requested",
+    torNewCircuitFailedMsg = "Failed to rotate Tor circuit",
+    torRetryAction = "Retry",
+    torTurnOffAction = "Turn Off Tor",
+    torConnectedBannerMsg = "Tor connected · IP hidden",
     stripTrackingTitle = "Strip URL Tracking Params",
     stripTrackingSubtitle = "Remove utm_, fbclid, gclid parameters from links",
     saveHistoryTitle = "Save History",
@@ -445,8 +545,8 @@ val EnglishStrings = AppStrings(
             body = "Balanced keeps everyday sites working with Standard ETP and uBlock Origin. Hardcore runs isolated private sessions with fingerprinting defense, screenshot blocking, and zero history logging.",
         ),
         GuideItem(
-            title = "Privacy Shield & uBlock Origin",
-            body = "Tap the shield icon beside the address bar to inspect blocked trackers, stripped URL parameters, and quick toggles for HTTPS-Only, Pop-ups, Desktop Site, and JavaScript.",
+            title = "Privacy Shield, DoH+ECH & Tor",
+            body = "Tap the shield icon to check blocked trackers, uBlock Origin, DoH+ECH encrypted DNS (bypasses ISP DNS blocks), and toggle 1-tap Tor Mode to hide your IP with fail-closed anti-leak protection.",
         ),
         GuideItem(
             title = "One-Tap Burn (Flame)",
@@ -454,7 +554,7 @@ val EnglishStrings = AppStrings(
         ),
         GuideItem(
             title = "Quick Menu, Library & Downloads",
-            body = "Tap the menu button beside the URL bar to bookmark pages, copy/share links, find text in page, view downloads, or customize language and top/bottom address bar placement.",
+            body = "Tap the menu button beside the URL bar to bookmark pages, copy/share links, find text in page, view downloads, or customize Brave Search Auto AI, language, and top/bottom address bar placement.",
         ),
         GuideItem(
             title = "Automatic Tab RAM Policy",

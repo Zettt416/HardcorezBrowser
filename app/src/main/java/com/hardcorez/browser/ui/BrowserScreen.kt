@@ -103,7 +103,10 @@ import com.hardcorez.browser.browser.BookmarkItem
 import com.hardcorez.browser.browser.BrowserController
 import com.hardcorez.browser.browser.BrowserDataCodec
 import com.hardcorez.browser.browser.BrowserTab
+import com.hardcorez.browser.browser.DohProvider
 import com.hardcorez.browser.engine.PrivacyMode
+import com.hardcorez.browser.engine.TorState
+import com.hardcorez.browser.engine.TorStatus
 import com.hardcorez.browser.engine.UBlockStatus
 import com.hardcorez.browser.engine.UrlSanitizer
 import com.hardcorez.browser.ui.i18n.LocalAppStrings
@@ -136,6 +139,15 @@ fun BrowserScreen(controller: BrowserController) {
     var libraryInitialTab by remember { mutableIntStateOf(0) }
     var showDownloadsSheet by remember { mutableStateOf(false) }
     var showBurnConfirm by remember { mutableStateOf(false) }
+    var lastTorState by remember { mutableStateOf(controller.torStatus.state) }
+
+    LaunchedEffect(controller.torStatus.state) {
+        val current = controller.torStatus.state
+        if (lastTorState != TorState.CONNECTED && current == TorState.CONNECTED) {
+            snackbarHostState.showSnackbar(s.torConnectedBannerMsg)
+        }
+        lastTorState = current
+    }
 
     val executeBurn: () -> Unit = {
         controller.burnAll {
@@ -188,6 +200,7 @@ fun BrowserScreen(controller: BrowserController) {
                 message = s.formatDownloadNotice(
                     fileName = pendingDownloadNotice.fileName,
                     failed = pendingDownloadNotice.failed,
+                    blockedByTor = pendingDownloadNotice.blockedByTor,
                 ),
                 actionLabel = s.viewAction,
                 duration = SnackbarDuration.Short,
@@ -308,12 +321,21 @@ fun BrowserScreen(controller: BrowserController) {
                 }
             }
 
+            if (!controller.isFullScreen && (controller.torStatus.state == TorState.STARTING || controller.torStatus.state == TorState.ERROR)) {
+                TorFailClosedBanner(
+                    torStatus = controller.torStatus,
+                    onRetry = controller::retryTor,
+                    onTurnOff = { controller.setTorEnabled(false) },
+                )
+            }
+
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 if (activeTab.url.isBlank()) {
                     StartPage(
                         activeMode = activeMode,
                         uBlockStatus = controller.uBlockStatus,
-                        httpsOnlyEnabled = controller.httpsOnlyEnabled,
+                        dohProvider = controller.settings.dohProvider,
+                        torStatus = controller.torStatus,
                         showQuickBookmarks = controller.settings.showQuickBookmarks,
                         bookmarks = controller.bookmarks.take(6),
                         tabCount = controller.tabs.size,
@@ -397,12 +419,21 @@ fun BrowserScreen(controller: BrowserController) {
             httpsOnlyEnabled = controller.httpsOnlyEnabled,
             blockPopupsEnabled = controller.blockPopupsEnabled,
             uBlockStatus = controller.uBlockStatus,
+            dohProvider = controller.settings.dohProvider,
+            torStatus = controller.torStatus,
             onSelectMode = controller::switchMode,
             onToggleHttpsOnly = controller::toggleHttpsOnly,
             onToggleBlockPopups = controller::toggleBlockPopups,
             onToggleDesktopMode = controller::toggleDesktopMode,
             onToggleJavascript = controller::toggleJavascript,
             onRetryUBlock = controller::retryInstallUBlock,
+            onToggleTor = controller::setTorEnabled,
+            onRetryTor = controller::retryTor,
+            onNewTorIdentity = {
+                controller.requestNewTorIdentity { ok ->
+                    showToast(if (ok) s.torNewCircuitDoneMsg else s.torNewCircuitFailedMsg)
+                }
+            },
             onOpenSettings = {
                 showShieldSheet = false
                 showSettingsSheet = true
@@ -490,7 +521,7 @@ fun BrowserScreen(controller: BrowserController) {
             activePageBookmarked = controller.isBookmarked(activeTab.url),
             onBookmarkCurrentPage = {
                 controller.toggleBookmarkForActiveTab()
-                showToast("Ditambahkan ke Bookmark")
+                showToast(s.bookmarkAddedMsg)
             },
             onOpenUrl = { url -> controller.navigate(url) },
             onOpenInNewTab = { url ->
@@ -599,10 +630,93 @@ private fun GeckoSessionViewport(
 }
 
 @Composable
+private fun TorFailClosedBanner(
+    torStatus: TorStatus,
+    onRetry: () -> Unit,
+    onTurnOff: () -> Unit,
+) {
+    val extraColors = LocalHardcorezExtraColors.current
+    val s = LocalAppStrings.current
+    val isError = torStatus.state == TorState.ERROR
+
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                StatusDot(
+                    color = if (isError) MaterialTheme.colorScheme.error else extraColors.warning,
+                )
+                Text(
+                    text = if (isError) {
+                        s.torErrorSubtitle
+                    } else {
+                        s.torStartingSubtitle(torStatus.bootstrapProgress)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                if (isError) {
+                    TextButton(
+                        onClick = onRetry,
+                        shape = RoundedCornerShape(HardcorezRadii.Nested),
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(s.torRetryAction)
+                    }
+                }
+                TextButton(
+                    onClick = onTurnOff,
+                    shape = RoundedCornerShape(HardcorezRadii.Nested),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = s.torTurnOffAction,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (!isError) {
+                if (torStatus.bootstrapProgress > 0) {
+                    LinearProgressIndicator(
+                        progress = { (torStatus.bootstrapProgress / 100f).coerceIn(0f, 1f) },
+                        color = extraColors.brandAccent,
+                        trackColor = extraColors.surfaceTrough,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp),
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        color = extraColors.brandAccent,
+                        trackColor = extraColors.surfaceTrough,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp),
+                    )
+                }
+            } else {
+                HorizontalDivider(color = MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+            }
+        }
+    }
+}
+
+@Composable
 private fun StartPage(
     activeMode: PrivacyMode,
     uBlockStatus: UBlockStatus,
-    httpsOnlyEnabled: Boolean,
+    dohProvider: DohProvider,
+    torStatus: TorStatus,
     showQuickBookmarks: Boolean,
     bookmarks: List<BookmarkItem>,
     tabCount: Int,
@@ -619,6 +733,9 @@ private fun StartPage(
 
     val statusDotColor by animateColorAsState(
         targetValue = when {
+            torStatus.state == TorState.CONNECTED -> extraColors.shieldVerified
+            torStatus.state == TorState.STARTING -> extraColors.warning
+            torStatus.state == TorState.ERROR -> MaterialTheme.colorScheme.error
             activeMode == PrivacyMode.HARDCORE -> extraColors.brandAccent
             uBlockStatus == UBlockStatus.FAILED -> MaterialTheme.colorScheme.error
             uBlockStatus == UBlockStatus.INSTALLING -> extraColors.warning
@@ -638,6 +755,9 @@ private fun StartPage(
     )
 
     val statusLine = when {
+        torStatus.state == TorState.CONNECTED -> s.statusTorConnected
+        torStatus.state == TorState.STARTING -> s.statusTorConnecting(torStatus.bootstrapProgress)
+        torStatus.state == TorState.ERROR -> s.statusTorError
         activeMode == PrivacyMode.HARDCORE -> s.statusHardcore
         uBlockStatus == UBlockStatus.ACTIVE -> s.statusUBlockActive
         uBlockStatus == UBlockStatus.INSTALLING -> s.statusUBlockInstalling
@@ -767,12 +887,14 @@ private fun StartPage(
                                 modifier = Modifier.weight(1f),
                             )
                             InlineCapabilityStatus(
-                                dotColor = if (httpsOnlyEnabled) {
-                                    extraColors.shieldVerified
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                dotColor = when {
+                                    torStatus.state == TorState.CONNECTED -> extraColors.shieldVerified
+                                    torStatus.state == TorState.STARTING -> extraColors.warning
+                                    torStatus.state == TorState.ERROR -> MaterialTheme.colorScheme.error
+                                    dohProvider.isEnabled -> extraColors.shieldVerified
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                                 },
-                                label = s.capHttpsOnly,
+                                label = if (torStatus.state != TorState.OFF) s.capTor else s.capDoh,
                                 modifier = Modifier.weight(1f),
                             )
                             InlineCapabilityStatus(

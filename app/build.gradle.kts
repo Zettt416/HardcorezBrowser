@@ -13,8 +13,8 @@ android {
         applicationId = "com.hardcorez.browser"
         minSdk = 26
         targetSdk = 37
-        versionCode = 9
-        versionName = "0.6.0"
+        versionCode = 10
+        versionName = "0.7.0"
     }
 
     splits {
@@ -62,6 +62,7 @@ android {
 
 dependencies {
     implementation("org.mozilla.geckoview:geckoview:161.0.20261118180411")
+    implementation("info.guardianproject:tor-android:0.4.9.18.1")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")

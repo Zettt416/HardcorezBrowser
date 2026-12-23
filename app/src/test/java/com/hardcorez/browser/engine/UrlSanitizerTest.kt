@@ -1,6 +1,9 @@
 package com.hardcorez.browser.engine
 
+import com.hardcorez.browser.browser.BrowserSettings
+import com.hardcorez.browser.browser.SearchEngine
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UrlSanitizerTest {
@@ -55,5 +58,29 @@ class UrlSanitizerTest {
         val result = UrlSanitizer.resolveInput(raw = raw, stripTracking = false)
         assertEquals(raw, result.url)
         assertEquals(0, result.strippedParamsCount)
+    }
+
+    @Test
+    fun resolveInput_appendsBraveAutoAiSummarySuffix() {
+        val result = UrlSanitizer.resolveInput(
+            raw = "apa itu kotlin",
+            searchBaseUrl = SearchEngine.BRAVE.queryUrl,
+            searchSuffix = SearchEngine.BRAVE.querySuffix(true),
+        )
+        assertEquals("https://search.brave.com/search?q=apa+itu+kotlin&summary=1", result.url)
+        assertEquals(0, result.strippedParamsCount)
+    }
+
+    @Test
+    fun searchEngine_querySuffixAndDefaults() {
+        assertEquals("&summary=1", SearchEngine.BRAVE.querySuffix(true))
+        assertEquals("&summary=0", SearchEngine.BRAVE.querySuffix(false))
+        assertEquals("", SearchEngine.DUCKDUCKGO.querySuffix(true))
+        assertEquals("", SearchEngine.STARTPAGE.querySuffix(true))
+        assertEquals("", SearchEngine.GOOGLE.querySuffix(true))
+
+        val defaults = BrowserSettings()
+        assertEquals(SearchEngine.BRAVE, defaults.searchEngine)
+        assertTrue(defaults.autoAiSearchSummary)
     }
 }

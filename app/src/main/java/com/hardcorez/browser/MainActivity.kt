@@ -90,7 +90,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing && ::controller.isInitialized) {
+        if (::controller.isInitialized) {
             controller.releaseSessions()
         }
         super.onDestroy()

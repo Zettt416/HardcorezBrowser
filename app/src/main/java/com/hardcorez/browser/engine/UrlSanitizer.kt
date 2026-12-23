@@ -39,6 +39,7 @@ object UrlSanitizer {
     fun resolveInput(
         raw: String,
         searchBaseUrl: String = "https://duckduckgo.com/?q=",
+        searchSuffix: String = "",
         stripTracking: Boolean = true,
     ): SanitizedUrl {
         val trimmed = raw.trim()
@@ -59,7 +60,7 @@ object UrlSanitizer {
 
         if (!hasHttpScheme && !looksLikeHost) {
             val encoded = URLEncoder.encode(trimmed, StandardCharsets.UTF_8.name())
-            return SanitizedUrl("$searchBaseUrl$encoded", 0)
+            return SanitizedUrl("$searchBaseUrl$encoded$searchSuffix", 0)
         }
 
         val withScheme = when {
